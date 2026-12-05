@@ -6,27 +6,50 @@
   <url>
     <loc>https://al-mekawy-home-upvc-photo.vercel.app/</loc>
     <lastmod>2026-12-05</lastmod>
-    <changefreq>weekly</changefreq>
+    <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
       <image:loc>https://al-mekawy-home-upvc-photo.vercel.app/pwa-512x512.png</image:loc>
       <image:title>Al-Mekawy Home Photo - الشعار الرسمي</image:title>
-      <image:caption>الشعار الرسمي لشركة Al-Mekawy Home UPVC المتخصصة في شبابيك وأبواب وبلكونات UPVC</image:caption>
+      <image:caption>الشعار الرسمي لمعرض Al-Mekawy Home UPVC للنوافذ والأبواب</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://res.cloudinary.com/obvb7rtp/image/upload/v1796472376/zlw1g1kielmt4gpngmu8.jpg</image:loc>
-      <image:title>تصميم شباك UPVC من معرض Al-Mekawy Home Photo</image:title>
-      <image:caption>نوافذ وشبابيك UPVC عصرية عالية العزل من أعمال Al-Mekawy Home UPVC</image:caption>
+      <image:title>شباك UPVC - الشبابيك من Al-Mekawy Home Photo</image:title>
+      <image:caption>تصميم شباك UPVC عازل عالي الجودة من أعمال Al-Mekawy Home في مصر</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://res.cloudinary.com/obvb7rtp/image/upload/v1796472377/nxvabhdixdr6lnpz9vyg.jpg</image:loc>
-      <image:title>شبابيك UPVC مودرن من Al-Mekawy Home UPVC</image:title>
-      <image:caption>أحدث تصميمات شبابيك UPVC من معرض صور Al-Mekawy Home</image:caption>
+      <image:title>شبابيك UPVC مودرن - Al-Mekawy Home Photo</image:title>
+      <image:caption>تصميم شباك UPVC مودرن عازل للصوت والحرارة</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://res.cloudinary.com/obvb7rtp/image/upload/v1796472379/zkjbjgtzyynnxun35pr7.jpg</image:loc>
-      <image:title>تشكيلة شبابيك UPVC عازلة من Al-Mekawy Home</image:title>
-      <image:caption>معرض صور نوافذ وأبواب وبلكونات UPVC في مصر - Al-Mekawy Home Photo</image:caption>
+      <image:title>شبابيك وأبواب UPVC - Al-Mekawy Home Photo</image:title>
+      <image:caption>أحدث تصميمات الشبابيك والأبواب وتقفيل البلكونات UPVC</image:caption>
     </image:image>
+  </url>
+  <url>
+    <loc>https://al-mekawy-home-upvc-photo.vercel.app/#category-windows</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/obvb7rtp/image/upload/v1796472376/zlw1g1kielmt4gpngmu8.jpg</image:loc>
+      <image:title>شبابيك UPVC - Al-Mekawy Home Photo</image:title>
+      <image:caption>شبابيك UPVC عازلة للصوت والحرارة والأتربة (جرار، مفصلي، قلاب)</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://al-mekawy-home-upvc-photo.vercel.app/#category-doors</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://al-mekawy-home-upvc-photo.vercel.app/#category-balconies</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
 </urlset>

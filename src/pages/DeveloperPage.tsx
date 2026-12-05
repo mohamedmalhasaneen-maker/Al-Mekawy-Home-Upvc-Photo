@@ -23,6 +23,12 @@ import {
   PhoneCall,
   Phone,
   Globe,
+  Wifi,
+  WifiOff,
+  HardDrive,
+  Database,
+  Clock,
+  Smartphone,
 } from 'lucide-react';
 import { getIsAdmin, loginAdmin, logoutAdmin, subscribeAdminAuth } from '../services/adminAuth';
 
@@ -38,8 +44,6 @@ import {
   deleteProductPhoto,
   updatePhotoMetadata,
   subscribeToPhotos,
-  CLOUDINARY_CLOUD_NAME,
-  CLOUDINARY_UPLOAD_PRESET,
 } from '../services/photoService';
 import {
   PublishingSettings,
@@ -53,7 +57,18 @@ import {
   subscribeToContactConfig,
   saveContactConfig,
 } from '../services/contactService';
-import logoImg from '../assets/images/almekawy_logo_1790781390166.jpg';
+import {
+  OfflineDiagnostics,
+  getOfflineDiagnostics,
+  clearLocalCachesOnly,
+  subscribeToCacheChanges,
+  updateLastSyncTimestamp,
+  formatBytes,
+} from '../services/offlineCacheService';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { LuxuryBackdrop } from '../components/LuxuryBackdrop';
+
+const OFFICIAL_LOGO_URL = '/assets/aistudio/491860561_122202906014188380_8332700486618369108_n_4374716b.jpg';
 
 export const DeveloperPage: React.FC = () => {
   const navigate = useNavigate();
@@ -103,14 +118,72 @@ export const DeveloperPage: React.FC = () => {
   // Color Filter state for admin list
   const [colorFilter, setColorFilter] = useState<ProductColor | 'all'>('all');
 
-  // Contact management state
-  const [adminActiveTab, setAdminActiveTab] = useState<'photos' | 'contact'>('photos');
+  // Contact & Offline Diagnostics management state
+  const [adminActiveTab, setAdminActiveTab] = useState<'photos' | 'contact' | 'offline'>('photos');
   const [contactConfig, setContactConfig] = useState<ContactConfig>(DEFAULT_CONTACT_CONFIG);
   const [isSavingContact, setIsSavingContact] = useState(false);
   const [contactSuccessMsg, setContactSuccessMsg] = useState('');
   const [contactErrorMsg, setContactErrorMsg] = useState('');
 
+  // PWA & Offline Diagnostics state
+  const { isOnline } = useOnlineStatus();
+  const [diagnostics, setDiagnostics] = useState<OfflineDiagnostics | null>(null);
+  const [isRefreshingDiagnostics, setIsRefreshingDiagnostics] = useState(false);
+  const [isClearingCache, setIsClearingCache] = useState(false);
+  const [cacheNoticeMsg, setCacheNoticeMsg] = useState('');
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Load PWA & Offline diagnostics on mount, tab change, and cache updates
+  const refreshDiagnostics = async () => {
+    setIsRefreshingDiagnostics(true);
+    try {
+      const data = await getOfflineDiagnostics();
+      setDiagnostics(data);
+    } finally {
+      setIsRefreshingDiagnostics(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshDiagnostics();
+    const unsubCache = subscribeToCacheChanges(() => {
+      refreshDiagnostics();
+    });
+    return () => unsubCache();
+  }, [adminActiveTab]);
+
+  const handleManualSyncRefresh = async () => {
+    setCacheNoticeMsg('');
+    if (isOnline) {
+      await updateLastSyncTimestamp();
+    }
+    await refreshDiagnostics();
+    setCacheNoticeMsg(
+      isOnline
+        ? 'تم تحديث الإحصائيات وتوقيت المزامنة المحلية بنجاح.'
+        : 'تم تحديث قراءة التخزين المحلي (أنت حاليًا بدون إنترنت).'
+    );
+    setTimeout(() => setCacheNoticeMsg(''), 4000);
+  };
+
+  const handleClearLocalCache = async () => {
+    const confirmed = window.confirm(
+      'هل تريد مسح الكاش المحلي من هذا الجهاز فقط؟\nملاحظة: لن يتم حذف أي صور أو بيانات من Firebase أو Cloudinary.'
+    );
+    if (!confirmed) return;
+
+    setIsClearingCache(true);
+    setCacheNoticeMsg('');
+    try {
+      await clearLocalCachesOnly();
+      await refreshDiagnostics();
+      setCacheNoticeMsg('تم مسح الكاش المحلي بنجاح دون التأثير على الصور المحفوظة في السحابة.');
+      setTimeout(() => setCacheNoticeMsg(''), 5000);
+    } finally {
+      setIsClearingCache(false);
+    }
+  };
 
   // Subscribe to persistent admin authentication
   useEffect(() => {
@@ -481,32 +554,33 @@ export const DeveloperPage: React.FC = () => {
   }, [photos, categoryFilter, colorFilter, searchQuery]);
 
   return (
-    <div className="min-h-screen text-slate-100 flex flex-col selection:bg-blue-600 selection:text-white relative overflow-hidden" dir="rtl">
-
+    <div className="min-h-screen text-slate-100 flex flex-col selection:bg-sky-500/40 selection:text-white relative overflow-hidden" dir="rtl">
+      {/* Unified Luxury Glass Ambient Backdrop */}
+      <LuxuryBackdrop />
 
       {/* Main Container */}
       <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Navigation Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-3xl bg-slate-900/80 border border-slate-800 backdrop-blur-xl mb-8 shadow-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-3xl luxury-glass-panel mb-8">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl overflow-hidden bg-slate-950 border border-amber-500/30 shadow-md shrink-0 p-1">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/[0.06] backdrop-blur-md border border-white/20 shadow-[0_4px_14px_rgba(0,0,0,0.22)] shrink-0 p-1 flex items-center justify-center">
               <img
-                src={logoImg}
-                alt="Al Mekawy Home UPVC Logo"
-                className="w-full h-full object-contain rounded-xl"
+                src={OFFICIAL_LOGO_URL}
+                alt="Al-Mekawy Home Official Logo"
+                className="w-full h-full object-contain"
               />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg sm:text-xl font-black text-white font-['Outfit',sans-serif]">
-                  Al Mekawy Home <span className="text-blue-400">UPVC</span>
+                  Al Mekawy Home <span className="text-sky-300">UPVC</span>
                 </h1>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-white/[0.08] text-sky-200 border border-white/14">
                   <Layers className="w-3.5 h-3.5 glass-icon" />
                   <span>إدارة الصور ونشرها</span>
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300/80">
                 لوحة التحكم المخصصة لرفع ونشر وإدارة صور المعرض
               </p>
             </div>
@@ -515,7 +589,7 @@ export const DeveloperPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/')}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold border border-slate-700 transition-all shadow-sm"
+              className="flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-slate-100 text-xs sm:text-sm font-bold border border-white/14 transition-all"
               title="العودة إلى المعرض الرئيسي"
             >
               <Home className="w-4 h-4 glass-icon" />
@@ -525,7 +599,7 @@ export const DeveloperPage: React.FC = () => {
             {isAdmin && (
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800/80 hover:bg-red-950/60 text-slate-300 hover:text-red-300 border border-slate-700 hover:border-red-800/50 text-xs sm:text-sm font-bold transition-all shadow-sm"
+                className="flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-white/[0.07] hover:bg-red-500/20 text-slate-200 hover:text-red-200 border border-white/14 hover:border-red-400/40 text-xs sm:text-sm font-bold transition-all"
                 title="تسجيل الخروج"
               >
                 <LogOut className="w-4 h-4 glass-icon" />
@@ -538,22 +612,22 @@ export const DeveloperPage: React.FC = () => {
         {/* Protection Gate */}
         {!isAdmin ? (
           <div className="max-w-md mx-auto py-12">
-            <div className="rounded-3xl bg-slate-900/80 backdrop-blur-xl border border-white/10 shadow-2xl p-6 sm:p-8 text-right">
+            <div className="rounded-3xl luxury-glass-panel p-6 sm:p-8 text-right">
               <div className="text-center mb-6">
-                <div className="w-14 h-14 mx-auto rounded-2xl glass-icon-box-blue flex items-center justify-center text-blue-400 mb-3 shadow-lg">
+                <div className="w-14 h-14 mx-auto rounded-2xl glass-icon-box-blue flex items-center justify-center text-sky-300 mb-3">
                   <Lock className="w-7 h-7 glass-icon" />
                 </div>
                 <h2 className="text-xl font-bold text-white mb-1">
                   تسجيل دخول المشرف
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-300/80">
                   يرجى إدخال كلمة المرور للوصول إلى لوحة إدارة الصور ونشرها
                 </p>
               </div>
 
               <form onSubmit={handleVerifyAccess} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-300 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-200 mb-1.5">
                     كلمة المرور / رمز المشرف:
                   </label>
                   <div className="relative">
@@ -563,7 +637,7 @@ export const DeveloperPage: React.FC = () => {
                       onChange={(e) => setAuthCredential(e.target.value)}
                       placeholder="••••••••"
                       autoFocus
-                      className="w-full pr-4 pl-12 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 text-sm"
+                      className="w-full pr-4 pl-12 py-2.5 rounded-xl bg-white/[0.05] border border-white/14 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400/60 text-sm"
                     />
                     <button
                       type="button"
@@ -577,8 +651,8 @@ export const DeveloperPage: React.FC = () => {
                 </div>
 
                 {authError && (
-                  <div className="p-3 rounded-xl bg-red-950/60 border border-red-800/80 text-red-200 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0 glass-icon" />
+                  <div className="p-3 rounded-xl bg-red-500/15 border border-red-400/40 text-red-200 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-300 shrink-0 glass-icon" />
                     <span>{authError}</span>
                   </div>
                 )}
@@ -586,7 +660,7 @@ export const DeveloperPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isVerifyingAuth}
-                  className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="w-full py-3 rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/45 text-white font-bold text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   {isVerifyingAuth ? (
                     <>
@@ -604,7 +678,7 @@ export const DeveloperPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/')}
-                  className="w-full py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center justify-center gap-2"
+                  className="w-full py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2"
                 >
                   <Home className="w-4 h-4" />
                   <span>العودة إلى الصفحة الرئيسية</span>
@@ -616,39 +690,241 @@ export const DeveloperPage: React.FC = () => {
           /* Authorized Dashboard with Tabs */
           <div className="space-y-8">
             {/* Admin Navigation Tabs */}
-            <div className="flex items-center gap-3 p-1.5 rounded-2xl bg-slate-900/90 border border-white/10 backdrop-blur-xl mb-8 shadow-xl">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1.5 rounded-2xl luxury-glass-panel mb-8">
               <button
                 type="button"
                 onClick={() => setAdminActiveTab('photos')}
-                className={`flex-1 py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 font-arabic ${
+                className={`min-h-[44px] py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 font-arabic ${
                   adminActiveTab === 'photos'
-                    ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg shadow-cyan-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                    ? 'bg-white/[0.14] border border-sky-300/45 text-white'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
-                <ImageIcon className="w-4 h-4 glass-icon" />
+                <ImageIcon className="w-4 h-4 glass-icon shrink-0" />
                 <span>إدارة الصور ونشر المعرض</span>
               </button>
               <button
                 type="button"
                 onClick={() => setAdminActiveTab('contact')}
-                className={`flex-1 py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 font-arabic ${
+                className={`min-h-[44px] py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 font-arabic ${
                   adminActiveTab === 'contact'
-                    ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg shadow-cyan-500/25'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                    ? 'bg-white/[0.14] border border-sky-300/45 text-white'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
                 }`}
               >
-                <PhoneCall className="w-4 h-4 glass-icon" />
+                <PhoneCall className="w-4 h-4 glass-icon shrink-0" />
                 <span>إدارة أرقام التواصل والسوشيال ميديا</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdminActiveTab('offline')}
+                className={`min-h-[44px] py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 font-arabic ${
+                  adminActiveTab === 'offline'
+                    ? 'bg-white/[0.14] border border-sky-300/45 text-white'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <Smartphone className="w-4 h-4 glass-icon shrink-0" />
+                <span>حالة التطبيق والـ Offline</span>
               </button>
             </div>
 
-            {adminActiveTab === 'contact' ? (
+            {adminActiveTab === 'offline' ? (
+              <div className="luxury-glass-panel rounded-3xl p-5 sm:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-2xl glass-icon-box-blue flex items-center justify-center text-sky-300 shrink-0">
+                      <Smartphone className="w-6 h-6 glass-icon" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg sm:text-xl font-bold text-white font-arabic">
+                        حالة التطبيق والعمل بدون إنترنت (PWA)
+                      </h3>
+                      <p className="text-xs text-slate-300/80 font-arabic">
+                        مراقبة حالة Service Worker، مساحة الكاش المحلي، وعدد الصور المحفوظة على هذا الجهاز
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleManualSyncRefresh}
+                      disabled={isRefreshingDiagnostics}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs sm:text-sm font-bold text-white transition-all flex items-center gap-2 font-arabic"
+                    >
+                      <RefreshCw className={`w-4 h-4 glass-icon ${isRefreshingDiagnostics ? 'animate-spin' : ''}`} />
+                      <span>تحديث الإحصائيات</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleClearLocalCache}
+                      disabled={isClearingCache}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/35 border border-red-400/40 text-xs sm:text-sm font-bold text-red-100 transition-all flex items-center gap-2 font-arabic"
+                    >
+                      {isClearingCache ? (
+                        <RefreshCw className="w-4 h-4 animate-spin glass-icon" />
+                      ) : (
+                        <Trash2 className="w-4 h-4 glass-icon" />
+                      )}
+                      <span>مسح الكاش المحلي فقط</span>
+                    </button>
+                  </div>
+                </div>
+
+                {cacheNoticeMsg && (
+                  <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-100 text-xs sm:text-sm flex items-center gap-2.5 font-arabic">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 glass-icon" />
+                    <span>{cacheNoticeMsg}</span>
+                  </div>
+                )}
+
+                {/* Diagnostics Metrics Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {/* Card 1: Connection & Offline Readiness */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-white/12 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-300 font-bold font-arabic">جاهزية العمل بدون إنترنت</span>
+                      <span
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center border ${
+                          diagnostics?.offlineReady
+                            ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                            : 'bg-amber-500/15 border-amber-400/35 text-amber-300'
+                        }`}
+                      >
+                        {isOnline ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+                      </span>
+                    </div>
+                    <div className="text-base sm:text-lg font-extrabold text-white font-arabic">
+                      {diagnostics?.offlineReady ? 'جاهز للعمل Offline' : 'بانتظار إكمال التجهيز'}
+                    </div>
+                    <div className="text-xs text-slate-300/80 font-arabic">
+                      حالة الاتصال الحالية:{' '}
+                      <span className={isOnline ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>
+                        {isOnline ? 'متصل بالإنترنت' : 'غير متصل (Offline)'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Card 2: Service Worker State */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-white/12 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-300 font-bold font-arabic">حالة Service Worker</span>
+                      <span className="w-9 h-9 rounded-xl glass-icon-box-blue flex items-center justify-center text-sky-300">
+                        <ShieldCheck className="w-4 h-4" />
+                      </span>
+                    </div>
+                    <div className="text-base sm:text-lg font-extrabold text-white font-arabic">
+                      {diagnostics?.swState === 'activated'
+                        ? 'مفعّل ونشط'
+                        : diagnostics?.swState === 'installing'
+                        ? 'قيد التثبيت'
+                        : diagnostics?.swState === 'waiting'
+                        ? 'في انتظار التفعيل'
+                        : diagnostics?.swState === 'unsupported'
+                        ? 'غير مدعوم بالمتصفح'
+                        : 'غير مسجل بعد'}
+                    </div>
+                    <div className="text-xs text-slate-300/80 font-mono" dir="ltr">
+                      State: {diagnostics?.swState ?? 'checking...'}
+                    </div>
+                  </div>
+
+                  {/* Card 3: Cached Images Count */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-white/12 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-300 font-bold font-arabic">الصور المحفوظة محليًا</span>
+                      <span className="w-9 h-9 rounded-xl glass-icon-box-cyan flex items-center justify-center text-cyan-300">
+                        <Database className="w-4 h-4" />
+                      </span>
+                    </div>
+                    <div className="text-2xl font-black text-white">
+                      {diagnostics?.cachedImagesCount ?? 0}{' '}
+                      <span className="text-xs font-semibold text-slate-300">صورة بجودتها الكاملة</span>
+                    </div>
+                    <div className="text-xs text-slate-300/80 font-arabic">
+                      بيانات المعرض المخزنة: {diagnostics?.cachedPhotosMetadataCount ?? 0} عنصر
+                    </div>
+                  </div>
+
+                  {/* Card 4: Storage Usage */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-white/12 space-y-3 sm:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-300 font-bold font-arabic">مساحة التخزين المستخدمة محليًا</span>
+                      <span className="w-9 h-9 rounded-xl glass-icon-box flex items-center justify-center text-sky-300">
+                        <HardDrive className="w-4 h-4" />
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="text-lg font-extrabold text-white font-arabic">
+                        حجم كاش الصور:{' '}
+                        <span className="text-sky-300 font-mono">
+                          {formatBytes(diagnostics?.trackedImagesBytes)}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-300/85 font-arabic">
+                        إجمالي مساحة التطبيق بالمتصفح:{' '}
+                        <span className="font-mono text-white">
+                          {formatBytes(diagnostics?.estimatedUsedBytes)}
+                        </span>
+                        {diagnostics?.estimatedQuotaBytes ? (
+                          <span className="font-mono text-slate-400">
+                            {' '}
+                            / {formatBytes(diagnostics.estimatedQuotaBytes)}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-white/[0.07] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-all duration-500"
+                        style={{
+                          width:
+                            diagnostics?.estimatedUsedBytes && diagnostics?.estimatedQuotaBytes
+                              ? `${Math.min(
+                                  100,
+                                  Math.max(2, (diagnostics.estimatedUsedBytes / diagnostics.estimatedQuotaBytes) * 100)
+                                )}%`
+                              : '2%',
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Card 5: Last Sync Timestamp */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.04] border border-white/12 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-300 font-bold font-arabic">آخر وقت للمزامنة</span>
+                      <span className="w-9 h-9 rounded-xl glass-icon-box flex items-center justify-center text-emerald-300">
+                        <Clock className="w-4 h-4" />
+                      </span>
+                    </div>
+                    <div className="text-sm sm:text-base font-bold text-white font-arabic">
+                      {diagnostics?.lastSyncAt
+                        ? new Date(diagnostics.lastSyncAt).toLocaleString('ar-EG', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })
+                        : 'لم تتم المزامنة بعد'}
+                    </div>
+                    <div className="text-xs text-slate-300/80 font-arabic">
+                      تتم المزامنة تلقائيًا فور توفر الاتصال بالإنترنت
+                    </div>
+                  </div>
+                </div>
+
+                {/* Clarification Box */}
+                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 text-xs text-slate-300/90 leading-relaxed font-arabic">
+                  <strong className="text-white">آلية التخزين الذكي:</strong> يقوم التطبيق بتخزين الصور التي تمت معاينتها فعليًا فقط في ذاكرة هذا الجهاز دون تكرار التحميل أو تقليل الجودة، مع الحفاظ التام على جميع الصور الأصلية في Firebase وCloudinary عند استخدام زر مسح الكاش المحلي.
+                </div>
+              </div>
+            ) : adminActiveTab === 'contact' ? (
               <>
                 {/* Contact & Socials Management Panel */}
-                <div className="bg-slate-900/80 border border-white/10 backdrop-blur-xl rounded-3xl p-6 sm:p-8 shadow-2xl space-y-8">
+                <div className="luxury-glass-panel rounded-3xl p-6 sm:p-8 space-y-8">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-inner">
+                    <div className="w-12 h-12 rounded-2xl glass-icon-box-cyan flex items-center justify-center text-cyan-300">
                       <PhoneCall className="w-6 h-6 glass-icon" />
                     </div>
                     <div>
@@ -807,16 +1083,16 @@ export const DeveloperPage: React.FC = () => {
             ) : (
               <div className="space-y-8">
                 {/* 1. Upload Section */}
-                <div className="p-6 rounded-3xl bg-slate-900/80 border border-white/10 backdrop-blur-xl shadow-2xl">
+                <div className="p-6 rounded-3xl luxury-glass-panel">
                   <div className="flex items-center gap-3 mb-6">
-                    <div className="w-10 h-10 rounded-xl glass-icon-box-blue flex items-center justify-center text-blue-400 shadow-md">
+                    <div className="w-10 h-10 rounded-xl glass-icon-box-blue flex items-center justify-center text-sky-300">
                       <Upload className="w-5 h-5 glass-icon" />
                     </div>
                     <div>
                       <h3 className="text-base sm:text-lg font-extrabold text-white">
                         رفع ونشر صور جديدة على المعرض
                       </h3>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-300/80">
                         رفع مباشر ودائم عبر Cloudinary وحفظ فوري في Firebase Firestore
                       </p>
                     </div>
@@ -889,7 +1165,7 @@ export const DeveloperPage: React.FC = () => {
                     value={uploadTitle}
                     onChange={(e) => setUploadTitle(e.target.value)}
                     placeholder="مثال: شباك جرار دبل قطاع تركي عازل للصوت"
-                    className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 text-sm"
+                    className="w-full px-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/14 text-white placeholder-slate-400 focus:outline-none focus:border-sky-400/60 text-sm"
                   />
                 </div>
 
@@ -903,7 +1179,7 @@ export const DeveloperPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={clearAllSelectedFiles}
-                        className="text-xs text-red-400 hover:text-red-300 font-semibold"
+                        className="text-xs text-red-300 hover:text-red-200 font-semibold"
                       >
                         مسح الكل ({selectedFiles.length})
                       </button>
@@ -914,7 +1190,7 @@ export const DeveloperPage: React.FC = () => {
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={handleDrop}
                     onClick={() => fileInputRef.current?.click()}
-                    className="p-6 border-2 border-dashed border-slate-700 hover:border-blue-500/80 rounded-2xl bg-slate-950/60 hover:bg-slate-900/50 cursor-pointer text-center transition-all group"
+                    className="p-6 border-2 border-dashed border-white/18 hover:border-sky-400/60 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] cursor-pointer text-center transition-all group"
                   >
                     <input
                       ref={fileInputRef}
@@ -1044,16 +1320,16 @@ export const DeveloperPage: React.FC = () => {
             </div>
 
             {/* 2. Photo Grid & Publication/Deletion Management */}
-            <div className="p-6 rounded-3xl bg-slate-900/80 border border-white/10 backdrop-blur-xl shadow-2xl">
+            <div className="p-6 rounded-3xl luxury-glass-panel">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                 <div>
                   <h3 className="text-base sm:text-lg font-extrabold text-white mb-1 flex items-center gap-2">
-                    <span className="p-1.5 rounded-lg glass-icon-box text-emerald-400">
+                    <span className="p-1.5 rounded-lg glass-icon-box text-emerald-300">
                       <ImageIcon className="w-4 h-4 glass-icon" />
                     </span>
                     <span>إدارة ونشر صور المعرض ({photos.length} صورة)</span>
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-300/80">
                     إيقاف النشر يخفي الصورة عن الزوار دون حذفها. الحذف يزيلها نهائياً.
                   </p>
                 </div>
@@ -1062,14 +1338,14 @@ export const DeveloperPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={publishAllFiltered}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-300 text-xs font-bold border border-emerald-500/30 transition-all"
+                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-xs font-bold border border-emerald-400/35 transition-all"
                   >
                     نشر الكل ({filteredPhotos.length})
                   </button>
                   <button
                     type="button"
                     onClick={unpublishAllFiltered}
-                    className="px-3 py-1.5 rounded-xl bg-amber-600/25 hover:bg-amber-600/40 text-amber-300 text-xs font-bold border border-amber-500/30 transition-all"
+                    className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-bold border border-amber-400/35 transition-all"
                   >
                     إيقاف نشر الكل ({filteredPhotos.length})
                   </button>
@@ -1078,7 +1354,7 @@ export const DeveloperPage: React.FC = () => {
                       type="button"
                       onClick={handleBatchDelete}
                       disabled={isBatchDeleting}
-                      className="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-md shadow-red-600/30 transition-all flex items-center gap-1.5"
+                      className="px-3.5 py-1.5 rounded-xl bg-red-500/30 hover:bg-red-500/45 border border-red-400/45 text-white text-xs font-bold transition-all flex items-center gap-1.5"
                     >
                       {isBatchDeleting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                       <span>حذف المحدد ({selectedPhotoIds.length})</span>
@@ -1088,15 +1364,15 @@ export const DeveloperPage: React.FC = () => {
               </div>
 
               {/* Filters Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-slate-950/60 border border-slate-800 mb-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-white/[0.04] border border-white/12 mb-6">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setCategoryFilter('all')}
                     className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
                       categoryFilter === 'all'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-800 text-slate-400 hover:text-white'
+                        ? 'bg-sky-500/30 border border-sky-400/50 text-white'
+                        : 'bg-white/[0.05] text-slate-300 hover:text-white'
                     }`}
                   >
                     الكل ({photos.length})
@@ -1110,19 +1386,19 @@ export const DeveloperPage: React.FC = () => {
                         onClick={() => setCategoryFilter(cat)}
                         className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
                           categoryFilter === cat
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-slate-800 text-slate-400 hover:text-white'
+                            ? 'bg-sky-500/30 border border-sky-400/50 text-white'
+                            : 'bg-white/[0.05] text-slate-300 hover:text-white'
                         }`}
                       >
-                        {CATEGORIES[cat].icon} {CATEGORIES[cat].titleAr} ({c})
+                        {CATEGORIES[cat].titleAr} ({c})
                       </button>
                     );
                   })}
                 </div>
 
                 {/* Color Filters */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-2 sm:pt-0 sm:border-r border-slate-800 sm:pr-3">
-                  <span className="text-xs text-slate-400 font-bold ml-1 font-arabic">اللون:</span>
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 sm:pt-0 sm:border-r border-white/10 sm:pr-3">
+                  <span className="text-xs text-slate-300 font-bold ml-1 font-arabic">اللون:</span>
                   {(['all', 'white', 'beige', 'special'] as (ProductColor | 'all')[]).map((col) => {
                     const info = PRODUCT_COLORS[col];
                     const isSel = colorFilter === col;
@@ -1133,8 +1409,8 @@ export const DeveloperPage: React.FC = () => {
                         onClick={() => setColorFilter(col)}
                         className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 font-arabic ${
                           isSel
-                            ? 'bg-cyan-600 text-white shadow-md'
-                            : 'bg-slate-800 text-slate-400 hover:text-white'
+                            ? 'bg-cyan-500/30 border border-cyan-400/50 text-white'
+                            : 'bg-white/[0.05] text-slate-300 hover:text-white'
                         }`}
                       >
                         <span className={`w-2.5 h-2.5 rounded-full ${info.dotColorClass}`} />
@@ -1145,20 +1421,20 @@ export const DeveloperPage: React.FC = () => {
                 </div>
 
                 <div className="w-full sm:w-64 relative">
-                  <Search className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 glass-icon" />
+                  <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="بحث في الصور..."
-                    className="w-full pr-9 pl-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full pr-9 pl-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/14 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-sky-400/60"
                   />
                 </div>
               </div>
 
               {/* Photos Grid */}
               {filteredPhotos.length === 0 ? (
-                <div className="py-12 text-center text-slate-500 bg-slate-950/40 rounded-2xl border border-slate-800">
+                <div className="py-12 text-center text-slate-400 bg-white/[0.03] rounded-2xl border border-white/10">
                   لا توجد صور مطابقة.
                 </div>
               ) : (
@@ -1174,8 +1450,8 @@ export const DeveloperPage: React.FC = () => {
                         key={photo.id}
                         className={`relative rounded-2xl border overflow-hidden transition-all flex flex-col justify-between ${
                           isPublished
-                            ? 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
-                            : 'bg-amber-950/15 border-amber-900/40 opacity-85'
+                            ? 'luxury-glass-card hover:border-white/25'
+                            : 'bg-amber-950/20 backdrop-blur-md border-amber-500/35 opacity-85'
                         }`}
                       >
                         {/* Image preview */}
@@ -1290,22 +1566,22 @@ export const DeveloperPage: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {photoToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="max-w-md w-full bg-slate-900 border border-red-800/60 rounded-3xl p-6 text-right shadow-2xl">
-            <div className="w-12 h-12 rounded-2xl glass-icon-box-red flex items-center justify-center text-red-400 mb-4 shadow-lg shadow-red-950/50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050A14]/75 backdrop-blur-xl">
+          <div className="max-w-md w-full luxury-glass-modal border-red-400/35 rounded-3xl p-6 text-right">
+            <div className="w-12 h-12 rounded-2xl glass-icon-box-red flex items-center justify-center text-red-300 mb-4">
               <Trash2 className="w-6 h-6 glass-icon" />
             </div>
 
             <h4 className="text-lg font-bold text-white mb-2">تأكيد حذف الصورة</h4>
-            <p className="text-xs sm:text-sm text-slate-400 mb-4">
+            <p className="text-xs sm:text-sm text-slate-300 mb-4">
               هل أنت متأكد من حذف هذه الصورة؟ سيتم حذفها نهائياً من قاعدة بيانات <b>Firestore</b> ومن سحابة Cloudinary.
             </p>
 
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-950 mb-6 border border-slate-800">
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] mb-6 border border-white/10">
               <img
                 src={photoToDelete.imageUrl}
                 alt={photoToDelete.title}
-                className="w-14 h-14 object-cover rounded-lg bg-slate-900"
+                className="w-14 h-14 object-cover rounded-lg bg-[#091224]"
               />
               <span className="text-xs font-bold text-slate-200 line-clamp-1">
                 {photoToDelete.title || 'صورة بدون عنوان'}
@@ -1317,7 +1593,7 @@ export const DeveloperPage: React.FC = () => {
                 type="button"
                 onClick={() => setPhotoToDelete(null)}
                 disabled={isDeleting}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-bold transition-colors"
+                className="px-4 py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-slate-200 text-xs sm:text-sm font-bold transition-colors"
               >
                 إلغاء
               </button>
@@ -1325,7 +1601,7 @@ export const DeveloperPage: React.FC = () => {
                 type="button"
                 onClick={confirmDelete}
                 disabled={isDeleting}
-                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-red-600/30 transition-colors flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-red-500/25 hover:bg-red-500/40 border border-red-400/45 text-white text-xs sm:text-sm font-bold transition-colors flex items-center gap-2"
               >
                 {isDeleting ? <RefreshCw className="w-4 h-4 animate-spin glass-icon" /> : <Trash2 className="w-4 h-4 glass-icon" />}
                 <span>{isDeleting ? 'جاري الحذف...' : 'نعم، احذف نهائياً'}</span>
@@ -1337,8 +1613,8 @@ export const DeveloperPage: React.FC = () => {
 
       {/* Edit Photo Dialog */}
       {photoToEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="max-w-md w-full bg-slate-900 border border-slate-700 rounded-3xl p-6 text-right shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050A14]/75 backdrop-blur-xl">
+          <div className="max-w-md w-full luxury-glass-modal rounded-3xl p-6 text-right">
             <h4 className="text-lg font-bold text-white mb-4">تعديل بيانات الصورة</h4>
 
             <div className="space-y-4">
@@ -1349,7 +1625,7 @@ export const DeveloperPage: React.FC = () => {
                 <select
                   value={editCategory}
                   onChange={(e) => setEditCategory(e.target.value as PhotoCategory)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-arabic"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#091224]/90 border border-white/14 text-white text-sm font-arabic"
                 >
                   <option value="windows">🪟 الشبابيك</option>
                   <option value="doors">🚪 الأبواب</option>
@@ -1364,7 +1640,7 @@ export const DeveloperPage: React.FC = () => {
                 <select
                   value={editColor}
                   onChange={(e) => setEditColor(e.target.value as ProductColor)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-arabic"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#091224]/90 border border-white/14 text-white text-sm font-arabic"
                 >
                   <option value="white">⚪ الأبيض (White)</option>
                   <option value="beige">🟡 البيج (Beige)</option>
@@ -1380,7 +1656,7 @@ export const DeveloperPage: React.FC = () => {
                   type="text"
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
+                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/14 text-white text-sm"
                 />
               </div>
             </div>
@@ -1390,7 +1666,7 @@ export const DeveloperPage: React.FC = () => {
                 type="button"
                 onClick={() => setPhotoToEdit(null)}
                 disabled={isSavingEdit}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-bold"
+                className="px-4 py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-slate-200 text-xs sm:text-sm font-bold"
               >
                 إلغاء
               </button>
@@ -1398,7 +1674,7 @@ export const DeveloperPage: React.FC = () => {
                 type="button"
                 onClick={saveEdit}
                 disabled={isSavingEdit}
-                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-blue-600/30 flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/45 text-white text-xs sm:text-sm font-bold flex items-center gap-2"
               >
                 {isSavingEdit && <RefreshCw className="w-4 h-4 animate-spin glass-icon" />}
                 <span>حفظ التعديلات</span>

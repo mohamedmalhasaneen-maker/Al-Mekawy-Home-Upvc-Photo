@@ -12,17 +12,35 @@ import {
   TikTokIcon,
   InstagramIcon,
 } from './BrandIcons';
-import logoImg from '../assets/images/almekawy_logo_1790781390166.jpg';
+import { ExternalLink } from 'lucide-react';
+
+import {
+  getOfflineContactConfig,
+  saveOfflineContactConfig,
+} from '../services/offlineCacheService';
+
+const OFFICIAL_LOGO_URL = '/assets/aistudio/491860561_122202906014188380_8332700486618369108_n_4374716b.jpg';
 
 export const ContactSection: React.FC = () => {
   const [config, setConfig] = useState<ContactConfig>(DEFAULT_CONTACT_CONFIG);
 
-  // Subscribe to real-time contact config from Firestore
+  // Hydrate offline contact snapshot first, then subscribe to real-time Firestore updates
   useEffect(() => {
+    let mounted = true;
+    void getOfflineContactConfig().then((cached) => {
+      if (mounted && cached) {
+        setConfig(cached);
+      }
+    });
+
     const unsubscribe = subscribeToContactConfig((newConfig) => {
       setConfig(newConfig);
+      void saveOfflineContactConfig(newConfig);
     });
-    return () => unsubscribe();
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
   }, []);
 
   const formatWhatsAppUrl = (number: string) => {
@@ -45,48 +63,43 @@ export const ContactSection: React.FC = () => {
   const instagramUrl = config.socials.find((s) => s.platform === 'instagram')?.url || 'https://www.instagram.com/almekawy.home';
 
   return (
-    <section id="contact-us" className="py-10 sm:py-16 relative overflow-hidden bg-slate-950">
-      {/* Ambient Radial Background Glows */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-cyan-500/10 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute top-1/2 left-1/3 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-blue-500/10 blur-[100px] rounded-full pointer-events-none" />
-
+    <section id="contact-us" className="py-12 sm:py-16 relative bg-transparent scroll-mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 flex justify-center">
-        
-        {/* Rectangular Glassmorphic Contact Card */}
-        <div className="w-full max-w-md sm:max-w-lg bg-slate-900/80 border border-white/15 backdrop-blur-2xl rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden group">
-          
-          {/* Top Decorative Cyan-Blue Gradient Line */}
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-500 via-blue-500 to-emerald-500" />
-          
-          {/* Header with Official Logo */}
+        {/* Rectangular Luxury Glass Contact Card */}
+        <div className="w-full max-w-md sm:max-w-lg luxury-glass-panel rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+          {/* Subtle Top Champagne-Cyan Hairline */}
+          <div
+            aria-hidden="true"
+            className="absolute top-0 inset-x-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#E4CA8D]/65 to-transparent"
+          />
+
+          {/* Header with Exact Unaltered Official Logo */}
           <div className="text-center mb-6 flex flex-col items-center">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 mb-3 rounded-2xl bg-slate-950/90 border border-amber-500/30 p-1.5 flex items-center justify-center shadow-xl shadow-slate-950/50">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 mb-3.5 rounded-2xl bg-white/[0.06] backdrop-blur-md border border-white/20 p-1.5 flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
               <img
-                src={logoImg}
-                alt="Al-Mekawy Home UPVC Official Logo"
-                className="w-full h-full object-contain rounded-xl"
+                src={OFFICIAL_LOGO_URL}
+                alt="Al-Mekawy Home Official Logo"
+                className="w-full h-full object-contain"
               />
             </div>
-            <h3 className="text-xl sm:text-2xl font-bold text-white tracking-wide">
+            <h3 className="text-xl sm:text-2xl font-extrabold text-white tracking-wide">
               تواصل معنا
             </h3>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            <p className="text-xs sm:text-sm text-slate-300/80 mt-1">
               يسعدنا تواصلكم واستقبال استفساراتكم على مدار الساعة
             </p>
           </div>
 
           {/* Phone Numbers Rows */}
-          <div className="space-y-3.5 mb-6">
-            
+          <div className="space-y-3 mb-6">
             {/* Phone 1 Row */}
-            <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-slate-800/60 border border-white/10 hover:border-cyan-500/40 transition-all duration-300 shadow-inner">
+            <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-white/[0.045] hover:bg-white/[0.08] border border-white/12 hover:border-white/25 transition-all duration-200">
               <div className="flex items-center gap-2">
-                <span className="text-lg sm:text-xl font-bold text-white tracking-wider font-mono dir-ltr">
+                <span className="text-lg sm:text-xl font-bold text-white tracking-wider font-mono tabular-nums dir-ltr">
                   {phone1}
                 </span>
               </div>
-              <div className="flex items-center gap-3">
-                {/* Call Action Icon in Glassmorphism Badge */}
+              <div className="flex items-center gap-2.5">
                 <a
                   href={formatTelUrl(phone1)}
                   className="group block"
@@ -98,7 +111,6 @@ export const ContactSection: React.FC = () => {
                   </GlassIconBadge>
                 </a>
 
-                {/* WhatsApp Action Icon in Glassmorphism Badge */}
                 <a
                   href={formatWhatsAppUrl(phone1)}
                   target="_blank"
@@ -115,14 +127,13 @@ export const ContactSection: React.FC = () => {
             </div>
 
             {/* Phone 2 Row */}
-            <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-slate-800/60 border border-white/10 hover:border-blue-500/40 transition-all duration-300 shadow-inner">
+            <div className="flex items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-white/[0.045] hover:bg-white/[0.08] border border-white/12 hover:border-white/25 transition-all duration-200">
               <div className="flex items-center gap-2">
-                <span className="text-lg sm:text-xl font-bold text-white tracking-wider font-mono dir-ltr">
+                <span className="text-lg sm:text-xl font-bold text-white tracking-wider font-mono tabular-nums dir-ltr">
                   {phone2}
                 </span>
               </div>
-              <div className="flex items-center gap-3">
-                {/* Call Action Icon in Glassmorphism Badge */}
+              <div className="flex items-center gap-2.5">
                 <a
                   href={formatTelUrl(phone2)}
                   className="group block"
@@ -134,7 +145,6 @@ export const ContactSection: React.FC = () => {
                   </GlassIconBadge>
                 </a>
 
-                {/* WhatsApp Action Icon in Glassmorphism Badge */}
                 <a
                   href={formatWhatsAppUrl(phone2)}
                   target="_blank"
@@ -155,25 +165,25 @@ export const ContactSection: React.FC = () => {
               href="https://almekawy-home-official.vercel.app/"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full p-3.5 rounded-2xl bg-gradient-to-r from-blue-600/20 to-cyan-600/20 hover:from-blue-600/30 hover:to-cyan-600/30 border border-cyan-500/30 text-white font-bold transition-all duration-300 shadow-lg"
+              className="flex items-center justify-center gap-2 w-full p-3.5 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/18 hover:border-[#E4CA8D]/55 text-white font-bold transition-all duration-200 active:scale-[0.99]"
               title="زيارة الموقع الرسمي لشركة Al-Mekawy Home UPVC"
             >
               <span>الموقع الرسمي</span>
+              <ExternalLink className="w-4 h-4 text-[#E4CA8D]" />
             </a>
-
           </div>
 
-          {/* Elegant Divider */}
-          <div className="relative flex items-center justify-center mb-6">
-            <div className="w-full border-t border-white/10" />
-            <span className="absolute px-3 bg-slate-900 text-xs text-slate-400 font-medium rounded-full">
+          {/* Transparent Hairline Divider */}
+          <div className="flex items-center gap-3 mb-6">
+            <div className="flex-1 h-px bg-white/12" />
+            <span className="text-xs text-slate-300/80 font-medium whitespace-nowrap">
               تابعنا على
             </span>
+            <div className="flex-1 h-px bg-white/12" />
           </div>
 
-          {/* Social Media Row - Glassmorphic Icons Only */}
+          {/* Social Media Row - Crisp Saturated Icons inside Calm Glass Badges */}
           <div className="flex items-center justify-center gap-5 sm:gap-6">
-            {/* Facebook */}
             <a
               href={facebookUrl}
               target="_blank"
@@ -182,12 +192,11 @@ export const ContactSection: React.FC = () => {
               title="فيسبوك"
               aria-label="Facebook"
             >
-              <GlassIconBadge className="w-12 h-12 sm:w-13 sm:h-13">
-                <FacebookIcon className="w-6 h-6 sm:w-6.5 sm:h-6.5" />
+              <GlassIconBadge className="w-12 h-12">
+                <FacebookIcon className="w-6 h-6" />
               </GlassIconBadge>
             </a>
 
-            {/* TikTok */}
             <a
               href={tiktokUrl}
               target="_blank"
@@ -196,12 +205,11 @@ export const ContactSection: React.FC = () => {
               title="تيك توك"
               aria-label="TikTok"
             >
-              <GlassIconBadge className="w-12 h-12 sm:w-13 sm:h-13">
-                <TikTokIcon className="w-6 h-6 sm:w-6.5 sm:h-6.5" />
+              <GlassIconBadge className="w-12 h-12">
+                <TikTokIcon className="w-6 h-6" />
               </GlassIconBadge>
             </a>
 
-            {/* Instagram */}
             <a
               href={instagramUrl}
               target="_blank"
@@ -210,14 +218,12 @@ export const ContactSection: React.FC = () => {
               title="إنستغرام"
               aria-label="Instagram"
             >
-              <GlassIconBadge className="w-12 h-12 sm:w-13 sm:h-13">
-                <InstagramIcon className="w-6 h-6 sm:w-6.5 sm:h-6.5" />
+              <GlassIconBadge className="w-12 h-12">
+                <InstagramIcon className="w-6 h-6" />
               </GlassIconBadge>
             </a>
           </div>
-
         </div>
-
       </div>
     </section>
   );

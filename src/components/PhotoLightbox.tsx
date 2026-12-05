@@ -5,14 +5,13 @@ import {
   ChevronRight,
   ChevronLeft,
   Download,
-  Share2,
   ZoomIn,
   ZoomOut,
-  Maximize2,
   Calendar,
-  Layers,
+  WifiOff,
 } from 'lucide-react';
 import { WhatsAppIcon } from './BrandIcons';
+import { cacheViewedImage } from '../services/offlineCacheService';
 
 interface PhotoLightboxProps {
   photos: PhotoItem[];
@@ -20,6 +19,8 @@ interface PhotoLightboxProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigate: (index: number) => void;
+  isOnline?: boolean;
+  cachedImageUrls?: Set<string>;
 }
 
 export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
@@ -28,35 +29,45 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
   isOpen,
   onClose,
   onNavigate,
+  isOnline = true,
+  cachedImageUrls,
 }) => {
   const [isZoomed, setIsZoomed] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
 
   const currentPhoto = photos[currentIndex];
+  const isCachedLocally = currentPhoto && cachedImageUrls ? cachedImageUrls.has(currentPhoto.imageUrl) : false;
+  const isUnavailableOffline = !isOnline && !isCachedLocally;
+
+  // Ensure viewed full photo is cached cleanly when opened online
+  useEffect(() => {
+    if (isOpen && currentPhoto?.imageUrl && isOnline) {
+      void cacheViewedImage(currentPhoto.imageUrl);
+    }
+  }, [isOpen, currentPhoto?.imageUrl, isOnline]);
 
   const handlePrev = useCallback(() => {
+    if (photos.length <= 1) return;
+    setImageLoaded(false);
+    setIsZoomed(false);
+    setDragOffsetX(0);
     if (currentIndex > 0) {
-      setImageLoaded(false);
-      setIsZoomed(false);
       onNavigate(currentIndex - 1);
     } else {
-      // Loop to end
-      setImageLoaded(false);
-      setIsZoomed(false);
       onNavigate(photos.length - 1);
     }
   }, [currentIndex, photos.length, onNavigate]);
 
   const handleNext = useCallback(() => {
+    if (photos.length <= 1) return;
+    setImageLoaded(false);
+    setIsZoomed(false);
+    setDragOffsetX(0);
     if (currentIndex < photos.length - 1) {
-      setImageLoaded(false);
-      setIsZoomed(false);
       onNavigate(currentIndex + 1);
     } else {
-      // Loop to start
-      setImageLoaded(false);
-      setIsZoomed(false);
       onNavigate(0);
     }
   }, [currentIndex, photos.length, onNavigate]);
@@ -67,7 +78,6 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      // RTL: ArrowLeft is next in Arabic, ArrowRight is prev
       if (e.key === 'ArrowRight') handlePrev();
       if (e.key === 'ArrowLeft') handleNext();
     };
@@ -94,26 +104,34 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
     id: currentPhoto.category,
     titleAr: 'المنتج',
     titleEn: 'Product',
-    icon: '🖼️',
+    icon: '',
     badgeColor: 'from-blue-600 to-indigo-600',
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    if (isZoomed || e.touches.length > 1) return;
     setTouchStartX(e.touches[0].clientX);
+    setDragOffsetX(0);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStartX === null || isZoomed || e.touches.length > 1) return;
+    const diff = e.touches[0].clientX - touchStartX;
+    setDragOffsetX(Math.max(-90, Math.min(90, diff)));
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStartX === null) return;
     const touchEndX = e.changedTouches[0].clientX;
     const diff = touchStartX - touchEndX;
+    setDragOffsetX(0);
 
-    // Minimum swipe threshold
-    if (Math.abs(diff) > 50) {
+    if (Math.abs(diff) > 45) {
       if (diff > 0) {
-        // Swiped left -> in RTL, next item
+        // Swiped left -> in RTL, next photo
         handleNext();
       } else {
-        // Swiped right -> in RTL, prev item
+        // Swiped right -> in RTL, previous photo
         handlePrev();
       }
     }
@@ -140,54 +158,55 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
       document.body.removeChild(link);
       window.URL.revokeObjectURL(blobUrl);
     } catch {
-      // Fallback
       window.open(currentPhoto.imageUrl, '_blank');
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-xl select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#050A14]/90 backdrop-blur-2xl select-none animate-luxury-fade-up"
       onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
     >
-      {/* Top action bar */}
-      <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between p-4 sm:p-6 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold glass-icon-box-blue text-blue-300 shadow-md">
-            <span className="glass-icon">{category.icon}</span>
-            <span>{category.titleAr}</span>
+      {/* Frosted Glass Top Action Bar with Mobile Safe-Area */}
+      <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 pt-[max(0.75rem,env(safe-area-inset-top))] bg-[#091224]/70 backdrop-blur-xl border-b border-white/10">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span className="px-3 py-1 rounded-xl text-xs font-bold bg-white/[0.08] border border-white/15 text-sky-200">
+            {category.titleAr}
           </span>
-          <span className="text-xs sm:text-sm text-slate-300 font-mono">
+          <span className="text-xs sm:text-sm text-slate-300 font-mono tabular-nums">
             {currentIndex + 1} / {photos.length}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Zoom toggle */}
           <button
+            type="button"
             onClick={() => setIsZoomed(!isZoomed)}
-            className="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white transition-all shadow-md backdrop-blur-md border border-white/10"
+            disabled={isUnavailableOffline}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-slate-200 hover:text-white transition-all backdrop-blur-md border border-white/14 active:scale-95 disabled:opacity-40"
             title={isZoomed ? 'تصغير' : 'تكبير'}
             aria-label="تكبير أو تصغير الصورة"
           >
             {isZoomed ? <ZoomOut className="w-5 h-5 glass-icon" /> : <ZoomIn className="w-5 h-5 glass-icon" />}
           </button>
 
-          {/* Download button */}
           <button
+            type="button"
             onClick={handleDownload}
-            className="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white transition-all shadow-md backdrop-blur-md border border-white/10"
+            disabled={isUnavailableOffline}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/[0.08] hover:bg-white/[0.16] text-slate-200 hover:text-white transition-all backdrop-blur-md border border-white/14 active:scale-95 disabled:opacity-40"
             title="تحميل الصورة"
             aria-label="تحميل الصورة بجودة كاملة"
           >
             <Download className="w-5 h-5 glass-icon" />
           </button>
 
-          {/* Close button */}
           <button
+            type="button"
             onClick={onClose}
-            className="p-2.5 rounded-xl bg-red-600/80 hover:bg-red-500 text-white transition-all shadow-md backdrop-blur-md border border-red-400/30"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-100 hover:text-white transition-all backdrop-blur-md border border-red-400/30 active:scale-95"
             title="إغلاق (Esc)"
             aria-label="إغلاق نافذة العرض"
           >
@@ -196,47 +215,69 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
         </div>
       </div>
 
-      {/* Main Image Container */}
+      {/* Main Image Container with Live Swipe Feedback */}
       <div
-        className="relative w-full h-full flex items-center justify-center p-4 sm:p-12"
+        className="relative w-full h-full flex items-center justify-center px-3 py-20 sm:p-14"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        {/* Loading Spinner */}
-        {!imageLoaded && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="w-12 h-12 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin"></div>
+        {isUnavailableOffline ? (
+          <div className="max-w-sm w-full luxury-glass-panel rounded-3xl p-6 text-center border-amber-400/30">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300 mb-3">
+              <WifiOff className="w-7 h-7" />
+            </div>
+            <h4 className="text-base font-bold text-white mb-1.5">
+              هذه الصورة غير محفوظة بدون إنترنت
+            </h4>
+            <p className="text-xs text-slate-300/80 leading-relaxed">
+              يمكنك السحب يميناً أو يساراً لعرض الصور التي تم تحميلها مسبقاً.
+            </p>
           </div>
-        )}
+        ) : (
+          <>
+            {!imageLoaded && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div className="w-11 h-11 border-3 border-white/15 border-t-sky-300 rounded-full animate-spin" />
+              </div>
+            )}
 
-        <img
-          src={currentPhoto.imageUrl}
-          alt={currentPhoto.title}
-          onLoad={() => setImageLoaded(true)}
-          className={`max-h-[82vh] max-w-[92vw] object-contain rounded-xl shadow-2xl transition-all duration-300 ${
-            isZoomed ? 'scale-150 cursor-zoom-out' : 'cursor-zoom-in'
-          } ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
-          onClick={() => setIsZoomed(!isZoomed)}
-        />
+            <img
+              key={currentPhoto.id}
+              src={currentPhoto.imageUrl}
+              alt={currentPhoto.title}
+              referrerPolicy="no-referrer"
+              onLoad={() => setImageLoaded(true)}
+              style={
+                !isZoomed && dragOffsetX !== 0
+                  ? { transform: `translate3d(${dragOffsetX}px, 0, 0)` }
+                  : undefined
+              }
+              className={`max-h-[72vh] sm:max-h-[78vh] max-w-[94vw] sm:max-w-[88vw] object-contain rounded-2xl border border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.6)] transition-all duration-200 ${
+                isZoomed ? 'scale-150 sm:scale-175 cursor-zoom-out' : 'cursor-zoom-in'
+              } ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+              onClick={() => setIsZoomed(!isZoomed)}
+            />
+          </>
+        )}
       </div>
 
-      {/* Navigation Arrows */}
+      {/* Glass Navigation Arrows (Desktop/Tablet + Touch-Friendly on Mobile) */}
       {photos.length > 1 && (
         <>
-          {/* Previous Button (Right side in RTL) */}
           <button
+            type="button"
             onClick={handlePrev}
-            className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-full bg-slate-900/80 hover:bg-blue-600 text-white shadow-xl backdrop-blur-md border border-slate-700/50 hover:border-blue-400 transition-all active:scale-95"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 z-20 p-2.5 sm:p-3.5 rounded-full bg-white/[0.10] hover:bg-white/[0.2] text-white backdrop-blur-xl border border-white/20 hover:border-white/40 transition-all active:scale-95"
             aria-label="الصورة السابقة"
           >
             <ChevronRight className="w-6 h-6 glass-icon" />
           </button>
 
-          {/* Next Button (Left side in RTL) */}
           <button
+            type="button"
             onClick={handleNext}
-            className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-full bg-slate-900/80 hover:bg-blue-600 text-white shadow-xl backdrop-blur-md border border-slate-700/50 hover:border-blue-400 transition-all active:scale-95"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 z-20 p-2.5 sm:p-3.5 rounded-full bg-white/[0.10] hover:bg-white/[0.2] text-white backdrop-blur-xl border border-white/20 hover:border-white/40 transition-all active:scale-95"
             aria-label="الصورة التالية"
           >
             <ChevronLeft className="w-6 h-6 glass-icon" />
@@ -244,17 +285,17 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
         </>
       )}
 
-      {/* Bottom info banner */}
-      <div className="absolute bottom-0 inset-x-0 z-20 p-4 sm:p-6 bg-gradient-to-t from-black/90 via-black/60 to-transparent">
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-right">
+      {/* Frosted Glass Bottom Info Banner with Mobile Safe-Area */}
+      <div className="absolute bottom-0 inset-x-0 z-20 px-4 py-3 sm:px-6 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-[#091224]/75 backdrop-blur-xl border-t border-white/10">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 text-center sm:text-right">
           <div>
-            <h4 className="text-base sm:text-lg font-bold text-white">
+            <h4 className="text-sm sm:text-base font-bold text-white line-clamp-1">
               {currentPhoto.title}
             </h4>
-            <div className="flex items-center justify-center sm:justify-start gap-4 text-xs text-slate-400 mt-1">
-              <span>{category.titleAr} - Al Mekawy Home UPVC</span>
+            <div className="flex items-center justify-center sm:justify-start gap-3 text-[11px] sm:text-xs text-slate-300/80 mt-0.5">
+              <span>{category.titleAr} — Al Mekawy Home UPVC</span>
               {currentPhoto.createdAt && (
-                <span className="flex items-center gap-1 font-mono text-slate-500">
+                <span className="flex items-center gap-1 font-mono text-slate-400">
                   <Calendar className="w-3 h-3 glass-icon" />
                   {new Date(currentPhoto.createdAt).toLocaleDateString('ar-EG')}
                 </span>
@@ -262,10 +303,10 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
             </div>
           </div>
 
-          {/* Quick WhatsApp Inquiry for this exact item */}
           <button
+            type="button"
             onClick={shareViaWhatsApp}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/30 transition-all active:scale-95"
+            className="w-full sm:w-auto min-h-[44px] flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white/[0.10] hover:bg-white/[0.18] border border-[#25D366]/50 text-white text-xs sm:text-sm font-bold transition-all active:scale-[0.98]"
           >
             <WhatsAppIcon className="w-5 h-5" />
             <span>طلب أو استفسار عن هذا التصميم</span>

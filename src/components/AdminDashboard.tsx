@@ -264,14 +264,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </div>
 
       {/* Top Admin Controls & Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950/60 p-2.5 rounded-2xl border border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white/[0.04] p-2.5 rounded-2xl border border-white/12">
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setActiveTab('upload')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
               activeTab === 'upload'
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'bg-sky-500/25 border border-sky-400/50 text-white'
+                : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
             <Plus className="w-4 h-4 glass-icon" />
@@ -282,8 +282,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onClick={() => setActiveTab('manage')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
               activeTab === 'manage'
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'bg-sky-500/25 border border-sky-400/50 text-white'
+                : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
             }`}
           >
             <Layers className="w-4 h-4 glass-icon" />
@@ -295,7 +295,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           {onGoHome && (
             <button
               onClick={onGoHome}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 text-xs font-bold transition-colors"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 hover:text-white border border-white/12 text-xs font-bold transition-colors"
             >
               <Home className="w-3.5 h-3.5 glass-icon" />
               <span>المعرض الرئيسي</span>
@@ -304,7 +304,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           <button
             onClick={onLogout}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-red-900/40 text-slate-300 hover:text-red-300 border border-slate-700 hover:border-red-700/50 text-xs font-bold transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-red-500/20 text-slate-300 hover:text-red-200 border border-white/12 hover:border-red-400/40 text-xs font-bold transition-colors"
           >
             <LogOut className="w-3.5 h-3.5 glass-icon" />
             <span>تسجيل الخروج</span>
@@ -314,7 +314,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Tab 1: Upload Photo */}
       {activeTab === 'upload' && (
-        <div className="bg-slate-950/40 p-5 sm:p-6 rounded-2xl border border-slate-800/80">
+        <div className="bg-white/[0.04] p-5 sm:p-6 rounded-2xl border border-white/12">
           <form onSubmit={handleUploadSubmit} className="space-y-5">
             {/* Step 1: Select Category */}
             <div>
@@ -382,7 +382,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 value={uploadTitle}
                 onChange={(e) => setUploadTitle(e.target.value)}
                 placeholder="مثال: شباك جرار دبل قطاع تركي عازل للصوت"
-                className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 text-sm"
+                className="w-full px-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/14 text-white placeholder-slate-400 focus:outline-none focus:border-sky-400/60 text-sm"
               />
             </div>
 
@@ -396,7 +396,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <button
                     type="button"
                     onClick={clearAllSelectedFiles}
-                    className="text-xs text-red-400 hover:text-red-300 font-semibold"
+                    className="text-xs text-red-300 hover:text-red-200 font-semibold"
                   >
                     مسح الكل ({selectedFiles.length})
                   </button>
@@ -408,7 +408,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className="p-6 border-2 border-dashed border-slate-700 hover:border-blue-500/80 rounded-2xl bg-slate-950/60 hover:bg-slate-900/50 cursor-pointer text-center transition-all group"
+                className="p-6 border-2 border-dashed border-white/18 hover:border-sky-400/60 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] cursor-pointer text-center transition-all group"
               >
                 <input
                   ref={fileInputRef}
@@ -657,22 +657,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Delete Confirmation Dialog */}
       {photoToDelete && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="max-w-md w-full bg-slate-900 border border-red-800/60 rounded-3xl p-6 text-right shadow-2xl">
-            <div className="w-12 h-12 rounded-2xl glass-icon-box-red flex items-center justify-center text-red-400 mb-4 shadow-lg shadow-red-950/50">
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-[#050A14]/75 backdrop-blur-xl">
+          <div className="max-w-md w-full luxury-glass-modal border-red-400/35 rounded-3xl p-6 text-right">
+            <div className="w-12 h-12 rounded-2xl glass-icon-box-red flex items-center justify-center text-red-300 mb-4">
               <Trash2 className="w-6 h-6 glass-icon" />
             </div>
 
             <h4 className="text-lg font-bold text-white mb-2">تأكيد حذف الصورة</h4>
-            <p className="text-xs sm:text-sm text-slate-400 mb-4">
+            <p className="text-xs sm:text-sm text-slate-300 mb-4">
               هل أنت متأكد من حذف هذه الصورة؟ سيتم حذفها نهائياً من قاعدة بيانات <b>Firestore</b> ولن تظهر لأي عميل.
             </p>
 
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-950 mb-6 border border-slate-800">
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] mb-6 border border-white/10">
               <img
                 src={photoToDelete.imageUrl}
                 alt={photoToDelete.title}
-                className="w-14 h-14 object-cover rounded-lg bg-slate-900"
+                className="w-14 h-14 object-cover rounded-lg bg-[#091224]"
               />
               <span className="text-xs font-bold text-slate-200 line-clamp-1">
                 {photoToDelete.title || 'صورة بدون عنوان'}
@@ -683,14 +683,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 onClick={() => setPhotoToDelete(null)}
                 disabled={isDeleting}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-bold transition-colors"
+                className="px-4 py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-slate-200 text-xs sm:text-sm font-bold transition-colors"
               >
                 إلغاء
               </button>
               <button
                 onClick={confirmDelete}
                 disabled={isDeleting}
-                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-red-600/30 transition-colors flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-red-500/25 hover:bg-red-500/40 border border-red-400/45 text-white text-xs sm:text-sm font-bold transition-colors flex items-center gap-2"
               >
                 {isDeleting ? <RefreshCw className="w-4 h-4 animate-spin glass-icon" /> : <Trash2 className="w-4 h-4 glass-icon" />}
                 <span>{isDeleting ? 'جاري الحذف...' : 'نعم، احذف نهائياً'}</span>
@@ -702,8 +702,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Edit Photo Dialog */}
       {photoToEdit && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="max-w-md w-full bg-slate-900 border border-slate-700 rounded-3xl p-6 text-right shadow-2xl">
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-[#050A14]/75 backdrop-blur-xl">
+          <div className="max-w-md w-full luxury-glass-modal rounded-3xl p-6 text-right">
             <h4 className="text-lg font-bold text-white mb-4">تعديل بيانات الصورة</h4>
 
             <div className="space-y-4">
@@ -714,7 +714,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <select
                   value={editCategory}
                   onChange={(e) => setEditCategory(e.target.value as PhotoCategory)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#091224]/90 border border-white/14 text-white text-sm"
                 >
                   <option value="windows">🪟 الشبابيك</option>
                   <option value="doors">🚪 الأبواب</option>
@@ -730,7 +730,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   type="text"
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm"
+                  className="w-full px-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/14 text-white text-sm"
                 />
               </div>
             </div>
@@ -739,14 +739,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 onClick={() => setPhotoToEdit(null)}
                 disabled={isSavingEdit}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-bold"
+                className="px-4 py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-slate-200 text-xs sm:text-sm font-bold"
               >
                 إلغاء
               </button>
               <button
                 onClick={saveEdit}
                 disabled={isSavingEdit}
-                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-blue-600/30 flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/45 text-white text-xs sm:text-sm font-bold flex items-center gap-2"
               >
                 {isSavingEdit && <RefreshCw className="w-4 h-4 animate-spin glass-icon" />}
                 <span>حفظ التعديلات</span>

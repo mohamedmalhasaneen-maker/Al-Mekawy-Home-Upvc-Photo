@@ -32,19 +32,19 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-4xl max-h-[92vh] bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl flex flex-col overflow-hidden text-right">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#050A14]/75 backdrop-blur-xl overflow-y-auto">
+      <div className="relative w-full max-w-4xl max-h-[92vh] luxury-glass-modal rounded-3xl flex flex-col overflow-hidden text-right">
         {/* Header */}
-        <div className="p-5 sm:p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+        <div className="p-5 sm:p-6 border-b border-white/10 flex items-center justify-between bg-white/[0.03]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl glass-icon-box-blue flex items-center justify-center text-blue-400 shadow-md">
+            <div className="w-10 h-10 rounded-xl glass-icon-box-blue flex items-center justify-center text-sky-300">
               <Lock className="w-5 h-5 glass-icon" />
             </div>
             <div>
               <h3 className="text-lg sm:text-xl font-extrabold text-white">
                 لوحة تحكم المشرف — Al Mekawy Home UPVC
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300/80">
                 رفع دائم عبر Cloudinary ومزامنة فورية عبر Firestore
               </p>
             </div>
@@ -56,14 +56,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 onClose();
                 navigate('/developer');
               }}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition-colors"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 text-xs font-bold border border-white/14 transition-colors"
             >
               <span>فتح في صفحة مستقلة</span>
               <ExternalLink className="w-3 h-3 glass-icon" />
             </button>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors"
+              className="p-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.15] text-slate-300 hover:text-white border border-white/12 transition-colors"
             >
               <X className="w-5 h-5 glass-icon" />
             </button>
@@ -74,11 +74,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {!isAdmin ? (
             <div className="max-w-md mx-auto py-12 text-center space-y-4">
-              <div className="w-16 h-16 mx-auto rounded-2xl glass-icon-box-blue flex items-center justify-center text-blue-400 mb-3 shadow-lg">
+              <div className="w-16 h-16 mx-auto rounded-2xl glass-icon-box-blue flex items-center justify-center text-sky-300 mb-3">
                 <Lock className="w-8 h-8 glass-icon" />
               </div>
               <h4 className="text-lg font-bold text-white">تسجيل الدخول مطلوب</h4>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300/80">
                 لوحة الإدارة مخصصة فقط لمشرف الموقع. يرجى التوجه لصفحة تسجيل الدخول المستقلة.
               </p>
               <button
@@ -86,7 +86,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   onClose();
                   navigate('/developer');
                 }}
-                className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-lg shadow-blue-600/30 transition-all"
+                className="w-full py-3.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/45 text-white font-bold text-sm transition-all"
               >
                 الانتقال إلى صفحة إعدادات الموقع (/developer)
               </button>

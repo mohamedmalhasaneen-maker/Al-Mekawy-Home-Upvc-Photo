@@ -1,6 +1,5 @@
 import React from 'react';
 import { PhotoCategory, CATEGORIES } from '../types/photo';
-import { Layers, Sparkles } from 'lucide-react';
 
 interface CategoryHeroProps {
   selectedCategory: PhotoCategory | 'all';
@@ -21,9 +20,9 @@ export const CategoryHero: React.FC<CategoryHeroProps> = ({
   const categoryKeys: PhotoCategory[] = ['windows', 'doors', 'balconies'];
 
   return (
-    <div className="py-6 sm:py-8">
-      {/* Category selector Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-5 mb-6">
+    <div className="py-3 sm:py-6">
+      {/* Mobile-First 3-Column Touch Glass Switcher */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-5 mb-2">
         {categoryKeys.map((catKey) => {
           const cat = CATEGORIES[catKey];
           const isSelected = selectedCategory === catKey;
@@ -31,45 +30,53 @@ export const CategoryHero: React.FC<CategoryHeroProps> = ({
 
           return (
             <button
+              type="button"
               key={catKey}
               onClick={() => onSelectCategory(catKey)}
-              className={`group relative overflow-hidden rounded-2xl p-5 text-right transition-all duration-300 transform active:scale-[0.98] ${
+              className={`group relative overflow-hidden rounded-2xl p-3 sm:p-5 text-center sm:text-right min-h-[72px] sm:min-h-[84px] transition-all duration-200 active:scale-[0.97] flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1.5 sm:gap-3 ${
                 isSelected
-                  ? 'bg-gradient-to-br from-slate-900 to-slate-850 border-2 border-blue-500 shadow-xl shadow-blue-500/10 ring-2 ring-blue-500/20'
-                  : 'bg-slate-900/80 hover:bg-slate-850/90 border border-slate-800 hover:border-slate-700 shadow-md'
+                  ? 'bg-white/[0.11] backdrop-blur-xl border border-sky-300/55 shadow-[0_12px_32px_rgba(14,165,233,0.18)]'
+                  : 'luxury-glass-card hover:bg-white/[0.08] hover:border-white/25'
               }`}
             >
-              {/* Background gradient decorative glow */}
+              {/* Subtle top hairline glass reflection */}
               <div
-                className={`absolute -right-10 -bottom-10 w-32 h-32 rounded-full opacity-15 blur-2xl transition-opacity group-hover:opacity-30 bg-gradient-to-br ${cat.badgeColor}`}
+                aria-hidden="true"
+                className={`absolute top-0 inset-x-0 h-[1px] transition-opacity duration-200 ${
+                  isSelected
+                    ? 'bg-gradient-to-r from-transparent via-sky-300/75 to-transparent opacity-100'
+                    : 'bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-40 group-hover:opacity-80'
+                }`}
               />
 
-              <div className="relative z-10 flex items-center justify-between w-full">
-                <div className="flex items-center gap-3.5">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-lg sm:text-xl font-bold text-white tracking-wide">
-                        {cat.titleAr}
-                      </h3>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Photo counter badge */}
-                <div
-                  className={`px-3 py-1 rounded-full text-xs font-bold transition-colors ${
-                    isSelected
-                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/50'
-                      : 'bg-slate-800 text-slate-300 border border-slate-700'
+              <div className="relative z-10 min-w-0">
+                <h3
+                  className={`text-sm sm:text-lg font-extrabold tracking-wide transition-colors truncate ${
+                    isSelected ? 'text-white' : 'text-slate-100 group-hover:text-white'
                   }`}
                 >
-                  <span>{count}</span> <span className="text-[10px] font-normal">صورة</span>
-                </div>
+                  {cat.titleAr}
+                </h3>
+                <span className="hidden sm:block text-[11px] font-medium text-slate-400 font-['Outfit',sans-serif] tracking-wider uppercase">
+                  {cat.titleEn}
+                </span>
               </div>
 
-              {/* Bottom active indicator line */}
+              {/* Understated Tabular Photo Counter */}
+              <div
+                className={`relative z-10 px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold tabular-nums transition-colors whitespace-nowrap ${
+                  isSelected
+                    ? 'bg-sky-400/20 text-sky-200 border border-sky-300/35'
+                    : 'bg-white/[0.06] text-slate-300 border border-white/10'
+                }`}
+              >
+                <span>{count}</span>{' '}
+                <span className="text-[10px] font-normal opacity-80">صورة</span>
+              </div>
+
+              {/* Crisp Active Bottom Hairline */}
               {isSelected && (
-                <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-400" />
+                <div className="absolute bottom-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#C5A059] via-sky-400 to-cyan-300" />
               )}
             </button>
           );

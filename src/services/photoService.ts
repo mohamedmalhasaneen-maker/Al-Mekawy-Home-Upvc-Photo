@@ -168,17 +168,30 @@ export function removePendingFirestorePhoto(photoId: string): void {
   writePendingFirestorePhotos(next);
 }
 
+function buildSeoUploadFilename(file: File, category: PhotoCategory): string {
+  const extMatch = file.name.match(/\.(jpe?g|png|webp|avif|heic|heif)$/i);
+  const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
+  const rawBase = file.name.replace(/\.[^/.]+$/, '').toLowerCase();
+  const slug = rawBase
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  const meaningfulSlug = slug && !/^\d+$/.test(slug) ? slug : `${Date.now()}`;
+  return `al-mekawy-home-upvc-${category}-${meaningfulSlug}.${ext}`;
+}
+
 /**
  * Uploads a validated image directly to Cloudinary using the verified unsigned upload preset.
  */
 async function uploadToCloudinary(
   file: File,
+  category: PhotoCategory,
   onProgress?: (percent: number, stepText?: string) => void
 ): Promise<{ secure_url: string; public_id: string }> {
   if (onProgress) onProgress(30, 'جاري رفع الصورة إلى سحابة Cloudinary...');
 
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', file, buildSeoUploadFilename(file, category));
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
   const response = await fetch(CLOUDINARY_UPLOAD_URL, {
@@ -252,7 +265,7 @@ export async function uploadProductPhoto({
 
   let cloudinaryResult: { secure_url: string; public_id: string };
   try {
-    cloudinaryResult = await uploadToCloudinary(file, onProgress);
+    cloudinaryResult = await uploadToCloudinary(file, category, onProgress);
   } catch (uploadError: any) {
     console.error('Cloudinary Error during upload:', uploadError);
     const exactMessage =

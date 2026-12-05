@@ -16,6 +16,21 @@ const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
+// Prevent search engine indexing of developer/login route at HTTP header level
+app.use('/developer', (_req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  next();
+});
+
+// Serve Google Search Console verification file verbatim in both dev and prod
+app.get('/googlea81bad0fb21f515e.html', (_req, res) => {
+  const filePath =
+    process.env.NODE_ENV === 'production'
+      ? path.join(__dirname, 'dist', 'googlea81bad0fb21f515e.html')
+      : path.join(__dirname, 'public', 'googlea81bad0fb21f515e.html');
+  res.type('text/html; charset=utf-8').sendFile(filePath);
+});
+
 /**
  * Cloudinary default configuration for Al Mekawy Home UPVC
  * Uses public preset and secure CDN

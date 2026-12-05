@@ -116,7 +116,11 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
                   ) : (
                     <img
                       src={photo.imageUrl}
-                      alt={photo.title || category.titleAr}
+                      alt={
+                        photo.title
+                          ? `${photo.title} - ${category.titleAr} UPVC من Al-Mekawy Home Photo`
+                          : `تصميم ${category.titleAr} UPVC من معرض Al-Mekawy Home Photo`
+                      }
                       loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"

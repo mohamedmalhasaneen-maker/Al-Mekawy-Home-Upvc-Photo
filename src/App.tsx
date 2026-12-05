@@ -29,6 +29,7 @@ import {
 } from './services/settingsService';
 import { testConnection } from './firebase/config';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { useDocumentSeo } from './hooks/useDocumentSeo';
 import {
   getOfflinePhotosSnapshot,
   saveOfflinePhotosSnapshot,
@@ -52,6 +53,14 @@ export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isOnline, justReconnected } = useOnlineStatus();
+
+  useDocumentSeo({
+    title: 'Al-Mekawy Home UPVC | معرض صور النوافذ والأبواب',
+    description:
+      'اكتشف معرض Al-Mekawy Home لأحدث تصميمات نوافذ وأبواب وبلكونات UPVC، وتصفح مجموعة متنوعة من الأعمال والتصميمات والألوان العصرية.',
+    canonicalUrl: 'https://al-mekawy-home-upvc-photo.vercel.app/',
+    robots: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
+  });
 
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -329,7 +338,11 @@ export default function App() {
           {/* UPVC Architectural Visual Backdrop */}
           <img
             src={heroUpvcImg}
-            alt="تصميمات نوافذ وأبواب UPVC الحديثة من Al Mekawy Home"
+            alt="تصميمات شبابيك وأبواب وبلكونات UPVC الحديثة من Al-Mekawy Home Photo"
+            width={1600}
+            height={900}
+            fetchPriority="high"
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
 
@@ -354,18 +367,18 @@ export default function App() {
             <div className="max-w-2xl text-right">
               <div className="flex items-center gap-2 text-[11px] sm:text-sm font-semibold text-[#E4CA8D] mb-2.5 sm:mb-3 tracking-wide">
                 <span className="w-5 sm:w-6 h-[1.5px] bg-[#C5A059] rounded-full shrink-0" />
-                <span>قطاعات UPVC بأعلى المواصفات الأوروبية</span>
+                <span>قطاعات UPVC بأعلى المواصفات الأوروبية — UPVC Windows Egypt</span>
               </div>
 
               <h2 className="text-2xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-[1.18] mb-2.5 sm:mb-3 font-['Outfit',sans-serif]">
-                Al Mekawy Home{' '}
+                Al-Mekawy Home{' '}
                 <span className="text-transparent bg-clip-text bg-gradient-to-l from-sky-300 via-cyan-200 to-[#E4CA8D]">
-                  UPVC Photo
+                  Photo
                 </span>
               </h2>
 
               <p className="text-xs sm:text-base md:text-lg text-slate-200/95 font-medium leading-relaxed mb-5 sm:mb-6">
-                أرقى تصميمات الشبابيك والأبواب وتقفيل البلكونات العازلة للصوت والحرارة والأتربة — جودة تنفيذ وتفاصيل معمارية تدوم.
+                معرض صور UPVC الرسمي لأرقى تصميمات شبابيك UPVC (شبابيك PVC) وأبواب UPVC وتقفيل البلكونات العازلة للصوت والحرارة والأتربة في مصر.
               </p>
 
               <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -402,15 +415,22 @@ export default function App() {
           className="scroll-mt-24 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-5 sm:mb-6 mt-2"
         >
           <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5 text-sm text-slate-300">
-            <div className="flex items-center gap-2">
-              <h3 className="text-base sm:text-lg font-extrabold text-white">
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-base sm:text-lg font-extrabold text-white">
+                  {selectedCategory === 'all'
+                    ? 'جميع صور معرض UPVC'
+                    : `صور قسم ${CATEGORIES[selectedCategory]?.titleAr} UPVC`}
+                </h3>
+                <span className="text-xs text-slate-400 font-mono tabular-nums">
+                  ({filteredPhotos.length} صورة)
+                </span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
                 {selectedCategory === 'all'
-                  ? 'جميع صور المعرض'
-                  : `صور قسم ${CATEGORIES[selectedCategory]?.titleAr}`}
-              </h3>
-              <span className="text-xs text-slate-400 font-mono tabular-nums">
-                ({filteredPhotos.length} صورة)
-              </span>
+                  ? 'تصفح أحدث تصميمات شبابيك UPVC وأبواب وبلكونات Al-Mekawy Home UPVC في مصر.'
+                  : CATEGORIES[selectedCategory]?.description}
+              </p>
             </div>
 
             {!isOnline && (

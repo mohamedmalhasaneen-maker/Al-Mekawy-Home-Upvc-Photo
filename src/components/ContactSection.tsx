@@ -80,7 +80,11 @@ export const ContactSection: React.FC = () => {
             <div className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 mb-3.5 rounded-2xl bg-white/[0.06] backdrop-blur-md border border-white/20 p-1.5 flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
               <img
                 src={OFFICIAL_LOGO_URL}
-                alt="Al-Mekawy Home Official Logo"
+                alt="الشعار الرسمي لشركة Al-Mekawy Home Photo UPVC"
+                width={112}
+                height={112}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-contain"
               />
             </div>

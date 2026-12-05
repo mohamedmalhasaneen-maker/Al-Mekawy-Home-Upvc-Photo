@@ -55,12 +55,20 @@ import {
   savePublishingSettings,
 } from '../services/settingsService';
 import { LuxuryBackdrop } from '../components/LuxuryBackdrop';
+import { useDocumentSeo } from '../hooks/useDocumentSeo';
 
 const OFFICIAL_LOGO_URL =
   '/assets/aistudio/491860561_122202906014188380_8332700486618369108_n_4374716b.jpg';
 
 export const DeveloperPage: React.FC = () => {
   const navigate = useNavigate();
+
+  useDocumentSeo({
+    title: 'إعدادات المطور | Al-Mekawy Home Photo',
+    description: 'صفحة إدارة الصور ونشرها الخاصة بمطور معرض Al-Mekawy Home Photo.',
+    canonicalUrl: 'https://al-mekawy-home-upvc-photo.vercel.app/developer',
+    robots: 'noindex, nofollow, noarchive, nosnippet',
+  });
 
   // Persistent Developer Passcode Auth State
   const [authState, setAuthState] = useState<AdminAuthState>(() => getAuthState());
@@ -323,11 +331,17 @@ export const DeveloperPage: React.FC = () => {
       setUploadStepText(`جاري معالجة الصورة (${i + 1} من ${totalCount}): ${file.name}...`);
 
       try {
+        const baseFileName = file.name.replace(/\.[^/.]+$/, '').trim();
+        const isGenericCameraFilename = /^(\d+|img[-_]?\d+|dsc[-_]?\d+|pxl[-_]?\d+|screenshot[-_]?\d*)$/i.test(
+          baseFileName
+        );
         const titleForThisPhoto = uploadTitle.trim()
           ? totalCount > 1
             ? `${uploadTitle.trim()} - (${i + 1})`
             : uploadTitle.trim()
-          : file.name.replace(/\.[^/.]+$/, '');
+          : isGenericCameraFilename
+          ? `${CATEGORIES[uploadCategory]?.titleAr || 'منتج'} UPVC - Al-Mekawy Home`
+          : baseFileName;
 
         await uploadProductPhoto({
           file,

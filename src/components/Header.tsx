@@ -50,7 +50,10 @@ export const Header: React.FC<HeaderProps> = ({ isOnline = true }) => {
               <div className="flex items-center justify-center w-11 h-11 sm:w-13 sm:h-13 rounded-xl bg-white/[0.06] backdrop-blur-md border border-white/20 shadow-[0_4px_14px_rgba(0,0,0,0.22)] flex-shrink-0 p-1">
                 <img
                   src={OFFICIAL_LOGO_URL}
-                  alt="Al-Mekawy Home Official Logo"
+                  alt="الشعار الرسمي لـ Al-Mekawy Home Photo UPVC"
+                  width={52}
+                  height={52}
+                  decoding="async"
                   className="w-full h-full object-contain"
                 />
               </div>
@@ -58,12 +61,12 @@ export const Header: React.FC<HeaderProps> = ({ isOnline = true }) => {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="text-sm sm:text-xl font-extrabold tracking-tight text-white font-['Outfit',sans-serif] truncate">
-                    Al Mekawy Home <span className="text-sky-300">UPVC</span>
+                    Al-Mekawy Home <span className="text-sky-300">Photo</span>
                   </h1>
                 </div>
                 <div className="flex items-center gap-2">
                   <p className="text-[10px] sm:text-xs font-medium text-slate-300/80 truncate">
-                    معرض صور منتجات Al-Mekawy Home UPVC
+                    معرض صور Al-Mekawy Home UPVC للشبابيك والأبواب
                   </p>
                 </div>
               </div>
@@ -141,13 +144,16 @@ export const Header: React.FC<HeaderProps> = ({ isOnline = true }) => {
                 <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/20 p-1 flex items-center justify-center shrink-0">
                   <img
                     src={OFFICIAL_LOGO_URL}
-                    alt="Al-Mekawy Home Official Logo"
+                    alt="الشعار الرسمي لـ Al-Mekawy Home Photo"
+                    width={40}
+                    height={40}
+                    decoding="async"
                     className="w-full h-full object-contain"
                   />
                 </div>
                 <div>
                   <div className="text-sm font-extrabold text-white font-['Outfit',sans-serif]">
-                    Al Mekawy Home UPVC
+                    Al-Mekawy Home Photo
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] mt-0.5">
                     {isOnline ? (

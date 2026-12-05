@@ -245,7 +245,12 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
             <img
               key={currentPhoto.id}
               src={currentPhoto.imageUrl}
-              alt={currentPhoto.title}
+              alt={
+                currentPhoto.title
+                  ? `${currentPhoto.title} - ${category.titleAr} UPVC من Al-Mekawy Home Photo`
+                  : `تصميم ${category.titleAr} UPVC من معرض Al-Mekawy Home Photo`
+              }
+              decoding="async"
               referrerPolicy="no-referrer"
               onLoad={() => setImageLoaded(true)}
               style={

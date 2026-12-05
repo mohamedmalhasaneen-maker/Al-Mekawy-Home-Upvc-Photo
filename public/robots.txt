@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Allow: /assets/
 Disallow: /developer
 
-Sitemap: https://almekawy-home-official.vercel.app/sitemap.xml
+Sitemap: https://al-mekawy-home-upvc-photo.vercel.app/sitemap.xml

@@ -1,9 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
   <url>
-    <loc>https://almekawy-home-official.vercel.app/</loc>
+    <loc>https://al-mekawy-home-upvc-photo.vercel.app/</loc>
     <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://al-mekawy-home-upvc-photo.vercel.app/pwa-512x512.png</image:loc>
+      <image:title>Al-Mekawy Home Photo - الشعار الرسمي</image:title>
+      <image:caption>الشعار الرسمي لشركة Al-Mekawy Home UPVC المتخصصة في شبابيك وأبواب وبلكونات UPVC</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/obvb7rtp/image/upload/v1796472376/zlw1g1kielmt4gpngmu8.jpg</image:loc>
+      <image:title>تصميم شباك UPVC من معرض Al-Mekawy Home Photo</image:title>
+      <image:caption>نوافذ وشبابيك UPVC عصرية عالية العزل من أعمال Al-Mekawy Home UPVC</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/obvb7rtp/image/upload/v1796472377/nxvabhdixdr6lnpz9vyg.jpg</image:loc>
+      <image:title>شبابيك UPVC مودرن من Al-Mekawy Home UPVC</image:title>
+      <image:caption>أحدث تصميمات شبابيك UPVC من معرض صور Al-Mekawy Home</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/obvb7rtp/image/upload/v1796472379/zkjbjgtzyynnxun35pr7.jpg</image:loc>
+      <image:title>تشكيلة شبابيك UPVC عازلة من Al-Mekawy Home</image:title>
+      <image:caption>معرض صور نوافذ وأبواب وبلكونات UPVC في مصر - Al-Mekawy Home Photo</image:caption>
+    </image:image>
   </url>
 </urlset>

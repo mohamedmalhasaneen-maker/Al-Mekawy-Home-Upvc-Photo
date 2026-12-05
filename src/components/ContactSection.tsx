@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ContactConfig,
   DEFAULT_CONTACT_CONFIG,
@@ -12,7 +13,7 @@ import {
   TikTokIcon,
   InstagramIcon,
 } from './BrandIcons';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Lock } from 'lucide-react';
 
 import {
   getOfflineContactConfig,
@@ -22,6 +23,7 @@ import {
 const OFFICIAL_LOGO_URL = '/assets/aistudio/491860561_122202906014188380_8332700486618369108_n_4374716b.jpg';
 
 export const ContactSection: React.FC = () => {
+  const navigate = useNavigate();
   const [config, setConfig] = useState<ContactConfig>(DEFAULT_CONTACT_CONFIG);
 
   // Hydrate offline contact snapshot first, then subscribe to real-time Firestore updates
@@ -222,6 +224,19 @@ export const ContactSection: React.FC = () => {
                 <InstagramIcon className="w-6 h-6" />
               </GlassIconBadge>
             </a>
+          </div>
+
+          {/* Discreet Small Lock Icon for Developer Settings */}
+          <div className="mt-5 pt-4 border-t border-white/[0.08] flex justify-center">
+            <button
+              type="button"
+              onClick={() => navigate('/developer')}
+              title="إعدادات المطور"
+              aria-label="إعدادات المطور"
+              className="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.12] backdrop-blur-md border border-white/10 hover:border-[#E4CA8D]/45 text-slate-400/75 hover:text-[#E4CA8D] transition-all duration-200 flex items-center justify-center active:scale-95"
+            >
+              <Lock className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>

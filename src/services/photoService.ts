@@ -7,13 +7,12 @@ import {
   onSnapshot,
   query,
   orderBy,
-  where,
   limit,
   writeBatch,
   Unsubscribe,
 } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase/config';
-import { ensureAuthenticatedAdmin, AuthGuardError } from './adminAuth';
+import { db, handleFirestoreError, OperationType } from '../firebase/config';
+import { ensureAuthenticatedAdmin, AuthGuardError, getIsAdmin } from './adminAuth';
 import { PhotoItem, PhotoCategory, ProductColor } from '../types/photo';
 
 export const CLOUDINARY_CLOUD_NAME = 'obvb7rtp';
@@ -119,10 +118,10 @@ export function mapFirestoreErrorToArabic(error: unknown): string {
     msg.includes('Missing or insufficient permissions') ||
     msg.includes('permission-denied')
   ) {
-    if (!auth.currentUser) {
-      return 'انتهت جلسة تسجيل الدخول أو المستخدم غير مصادق عليه. يرجى تسجيل الدخول بحساب المطور ثم إعادة المحاولة.';
+    if (!getIsAdmin()) {
+      return 'يرجى تسجيل الدخول برمز الدخول الصحيح ثم إعادة المحاولة.';
     }
-    return 'صلاحيات الحساب غير كافية لإجراء هذه العملية في Firestore. تأكد من تسجيل الدخول بحساب المطور المعتمد.';
+    return 'تم رفض العملية من قواعد Firestore. تحقق من صحة البيانات وحاول مجدداً.';
   }
   if (
     code === 'unavailable' ||
@@ -493,19 +492,16 @@ export async function backfillLegacyPhotosPublished(
 
 /**
  * Subscribes in real-time to photos from Firestore.
- * - Authorized admins receive all photos (published & unpublished) ordered by order desc.
- * - Visitors query ONLY published photos (`where('published', '==', true)`), sorted client-side
- *   so no composite index is required and security rules strictly prevent reading unpublished docs.
+ * - Authorized developer sessions receive all photos (published & unpublished).
+ * - Visitors receive only published photos (`published !== false`).
  */
 export function subscribeToPhotos(
   onUpdate: (photos: PhotoItem[]) => void,
   onError?: (error: Error) => void,
   options?: { isAdmin?: boolean }
 ): Unsubscribe {
-  const isAdminQuery = Boolean(options?.isAdmin && auth.currentUser);
-  const photosQuery = isAdminQuery
-    ? query(collection(db, 'photos'), orderBy('order', 'desc'), limit(200))
-    : query(collection(db, 'photos'), where('published', '==', true), limit(200));
+  const isAdminQuery = Boolean(options?.isAdmin);
+  const photosQuery = query(collection(db, 'photos'), orderBy('order', 'desc'), limit(200));
 
   return onSnapshot(
     photosQuery,
@@ -513,14 +509,14 @@ export function subscribeToPhotos(
       const items: PhotoItem[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data() as PhotoItem;
+        if (!isAdminQuery && data.published === false) {
+          return;
+        }
         items.push({
           ...data,
           id: docSnap.id,
         });
       });
-      if (!isAdminQuery) {
-        items.sort((a, b) => (Number(b.order) || 0) - (Number(a.order) || 0));
-      }
       onUpdate(items);
     },
     (error) => {

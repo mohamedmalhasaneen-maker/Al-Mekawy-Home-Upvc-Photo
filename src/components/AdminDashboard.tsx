@@ -359,7 +359,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
         <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-[11px]">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>{authState.user?.email || 'حساب المطور موثق'}</span>
+          <span>{authState.isAdmin ? 'وضع المطور مفعل' : 'غير مسجل'}</span>
         </div>
       </div>
 

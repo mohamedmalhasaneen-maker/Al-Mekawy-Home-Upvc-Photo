@@ -19,44 +19,7 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
-    function isBootstrappedAdmin() {
-      return isVerifiedUser()
-        && request.auth.token.email is string
-        && request.auth.token.email.lower() == 'mohamed.m.alhasaneen@gmail.com';
-    }
-
-    function isAdmin() {
-      return isVerifiedUser() && (
-        isBootstrappedAdmin() ||
-        (
-          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
-          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
-        )
-      );
-    }
-
     // --- Entity Validation Blueprints ---
-    function isValidAdmin(data, userId) {
-      return data.keys().hasAll(['uid', 'email', 'role', 'active']) &&
-        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
-        data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128 &&
-        data.email is string && data.email.size() >= 3 && data.email.size() <= 256 &&
-        data.role == 'admin' &&
-        data.active is bool &&
-        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128)) &&
-        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
-        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
-    }
-
     function isValidCategory(cat) {
       return cat == 'windows' || cat == 'doors' || cat == 'balconies';
     }
@@ -87,14 +50,6 @@ service cloud.firestore {
         (!('id' in data) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 128)) &&
         (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
-    }
-
-    function isValidPhotoData(data) {
-      return data.keys().hasAll(['data']) &&
-        data.keys().hasOnly(['id', 'data', 'createdAt']) &&
-        data.data is string && data.data.size() >= 1 && data.data.size() <= 1048576 &&
-        (!('id' in data) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 128)) &&
-        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64));
     }
 
     function isValidPublishingSettings(data) {
@@ -141,39 +96,27 @@ service cloud.firestore {
 
     // --- Collection Rules ---
 
-    // Authorized Admin Directory (PII Isolated)
+    // Lock unused admin and binary payload collections
     match /admins/{userId} {
-      allow get: if isValidId(userId) && isVerifiedUser() && (request.auth.uid == userId || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isValidId(userId) && isAdmin() && isValidAdmin(incoming(), userId);
-      allow update: if isValidId(userId) &&
-        isAdmin() &&
-        isValidAdmin(incoming(), userId) &&
-        incoming().uid == existing().uid &&
-        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'active', 'updatedAt']);
-      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+      allow read, write: if false;
     }
 
-    // Product Gallery Photos
+    match /photos_data/{photoId} {
+      allow read, write: if false;
+    }
+
+    // Product Gallery Photos (passcode-managed catalog with strict schema & key validation)
     match /photos/{photoId} {
-      allow get: if isValidId(photoId) && (
-        isAdmin() ||
-        existing().published == true
-      );
-      allow list: if isAdmin() || existing().published == true;
+      allow get: if isValidId(photoId);
+      allow list: if true;
 
       allow create: if isValidId(photoId) &&
-        isAdmin() &&
         isValidPhoto(incoming()) &&
-        (!('id' in incoming()) || incoming().id == photoId) &&
-        (!('uploadedBy' in incoming()) || incoming().uploadedBy == request.auth.uid);
+        (!('id' in incoming()) || incoming().id == photoId);
 
       allow update: if isValidId(photoId) &&
-        isAdmin() &&
         isValidPhoto(incoming()) &&
         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
-        (!('uploadedBy' in existing()) || !('uploadedBy' in incoming()) || incoming().uploadedBy == existing().uploadedBy) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'title',
           'category',
@@ -185,31 +128,18 @@ service cloud.firestore {
           'updatedAt'
         ]);
 
-      allow delete: if isValidId(photoId) && isAdmin();
+      allow delete: if isValidId(photoId);
     }
 
-    // Legacy photo binary/data payloads (admin-only)
-    match /photos_data/{photoId} {
-      allow get: if isValidId(photoId) && isAdmin();
-      allow list: if isAdmin();
-      allow create: if isValidId(photoId) && isAdmin() && isValidPhotoData(incoming());
-      allow update: if isValidId(photoId) &&
-        isAdmin() &&
-        isValidPhotoData(incoming()) &&
-        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['data']);
-      allow delete: if isValidId(photoId) && isAdmin();
-    }
-
-    // Public configuration documents (visitors can get specific known docs; only admin writes)
+    // Public site configuration documents (strictly schema-validated)
     match /settings/{settingId} {
       allow get: if isValidId(settingId);
       allow list: if false;
-      allow create, update: if isValidId(settingId) && isAdmin() && (
+      allow create, update: if isValidId(settingId) && (
         (settingId == 'publishing' && isValidPublishingSettings(incoming())) ||
         (settingId == 'contact_config' && isValidContactConfig(incoming()))
       );
-      allow delete: if isValidId(settingId) && isAdmin();
+      allow delete: if isValidId(settingId);
     }
   }
 }

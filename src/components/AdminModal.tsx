@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { PhotoItem } from '../types/photo';
-import { X, Lock, ExternalLink, RefreshCw, AlertCircle } from 'lucide-react';
+import { X, Lock, ExternalLink, RefreshCw, AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { AdminDashboard } from './AdminDashboard';
-import { loginAdminWithGoogle, logoutAdmin } from '../services/adminAuth';
+import { loginAdmin, logoutAdmin } from '../services/adminAuth';
 import { useNavigate } from 'react-router-dom';
 
 interface AdminModalProps {
@@ -21,6 +21,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   setIsAdmin,
 }) => {
   const navigate = useNavigate();
+  const [passcode, setPasscode] = useState('');
+  const [showPasscode, setShowPasscode] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
 
@@ -33,14 +35,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleGoogleSignIn = async () => {
+  const handlePasscodeSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passcode.trim()) {
+      setLoginError('يرجى إدخال رمز الدخول.');
+      return;
+    }
     setIsLoggingIn(true);
     setLoginError('');
     try {
-      await loginAdminWithGoogle();
+      await loginAdmin(passcode);
+      setPasscode('');
       setIsAdmin(true);
     } catch (err: any) {
-      setLoginError(err?.userMessage || err?.message || 'تعذر تسجيل الدخول.');
+      setLoginError(err?.userMessage || err?.message || 'رمز الدخول غير صحيح.');
     } finally {
       setIsLoggingIn(false);
     }
@@ -60,7 +68,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 لوحة تحكم المشرف — Al Mekawy Home UPVC
               </h3>
               <p className="text-xs text-slate-300/80">
-                رفع دائم عبر Cloudinary ومزامنة موثقة عبر Firestore
+                رفع دائم عبر Cloudinary ومزامنة فورية عبر Firestore
               </p>
             </div>
           </div>
@@ -88,47 +96,67 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {!isAdmin ? (
-            <div className="max-w-md mx-auto py-12 text-center space-y-4">
-              <div className="w-16 h-16 mx-auto rounded-2xl glass-icon-box-blue flex items-center justify-center text-sky-300 mb-3">
-                <Lock className="w-8 h-8 glass-icon" />
-              </div>
-              <h4 className="text-lg font-bold text-white">تسجيل الدخول مطلوب</h4>
-              <p className="text-xs text-slate-300/80">
-                لوحة الإدارة مخصصة فقط للمطور المصرح له. سجّل الدخول بحساب Google المعتمد للمتابعة.
-              </p>
-
-              {loginError && (
-                <div className="p-3 rounded-xl bg-red-500/15 border border-red-400/40 text-red-200 text-xs flex items-center gap-2 text-right">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{loginError}</span>
+            <div className="max-w-md mx-auto py-10 text-right space-y-5">
+              <div className="text-center">
+                <div className="w-16 h-16 mx-auto rounded-2xl glass-icon-box-blue flex items-center justify-center text-sky-300 mb-3">
+                  <Lock className="w-8 h-8 glass-icon" />
                 </div>
-              )}
+                <h4 className="text-lg font-bold text-white mb-1">تسجيل دخول المشرف</h4>
+                <p className="text-xs text-slate-300/80">
+                  أدخل رمز الدخول للوصول إلى لوحة إدارة الصور
+                </p>
+              </div>
 
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={isLoggingIn}
-                className="w-full py-3.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                {isLoggingIn ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin text-sky-600" />
-                    <span>جاري التحقق...</span>
-                  </>
-                ) : (
-                  <span>تسجيل الدخول بحساب Google للمطور</span>
+              <form onSubmit={handlePasscodeSignIn} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-200 mb-1.5">
+                    رمز الدخول:
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPasscode ? 'text' : 'password'}
+                      inputMode="numeric"
+                      value={passcode}
+                      onChange={(e) => setPasscode(e.target.value)}
+                      placeholder="••••••"
+                      className="w-full pr-4 pl-12 py-3 rounded-xl bg-white/[0.05] border border-white/14 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400/60 text-sm tracking-widest text-center font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasscode(!showPasscode)}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-white"
+                      title={showPasscode ? 'إخفاء' : 'إظهار'}
+                    >
+                      {showPasscode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {loginError && (
+                  <div className="p-3 rounded-xl bg-red-500/15 border border-red-400/40 text-red-200 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{loginError}</span>
+                  </div>
                 )}
-              </button>
 
-              <button
-                onClick={() => {
-                  onClose();
-                  navigate('/developer');
-                }}
-                className="w-full py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/14 text-slate-200 font-bold text-xs transition-all"
-              >
-                الانتقال إلى صفحة إعدادات المطور (/developer)
-              </button>
+                <button
+                  type="submit"
+                  disabled={isLoggingIn}
+                  className="w-full py-3.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/45 text-white font-bold text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {isLoggingIn ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>جاري التحقق...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>دخول</span>
+                    </>
+                  )}
+                </button>
+              </form>
             </div>
           ) : (
             <AdminDashboard photos={photos} onLogout={handleLogout} onGoHome={onClose} />

@@ -6,6 +6,7 @@ import {
   Unsubscribe
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase/config';
+import { ensureAuthenticatedAdmin } from './adminAuth';
 
 export interface PublishingSettings {
   isGalleryPublished: boolean; // Master switch for publishing gallery to visitors
@@ -97,9 +98,15 @@ export async function getPublishingSettings(): Promise<PublishingSettings> {
 export async function savePublishingSettings(
   settings: Partial<PublishingSettings>
 ): Promise<PublishingSettings> {
+  await ensureAuthenticatedAdmin();
+  const current = await getPublishingSettings();
   const updatedSettings: PublishingSettings = {
-    ...DEFAULT_PUBLISHING_SETTINGS,
+    ...current,
     ...settings,
+    noticeMessage: (settings.noticeMessage ?? current.noticeMessage).slice(0, 500),
+    unpublishedPhotoIds: Array.isArray(settings.unpublishedPhotoIds ?? current.unpublishedPhotoIds)
+      ? (settings.unpublishedPhotoIds ?? current.unpublishedPhotoIds).slice(0, 500)
+      : [],
     updatedAt: new Date().toISOString(),
   };
 
@@ -110,6 +117,5 @@ export async function savePublishingSettings(
   } catch (error) {
     console.error('Failed to save publishing settings to Firestore:', error);
     handleFirestoreError(error, OperationType.WRITE, SETTINGS_DOC_PATH);
-    throw error;
   }
 }

@@ -6,6 +6,7 @@ import {
   Unsubscribe
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase/config';
+import { ensureAuthenticatedAdmin } from './adminAuth';
 
 export interface ContactPhone {
   id: string;
@@ -117,10 +118,13 @@ export async function getContactConfig(): Promise<ContactConfig> {
 export async function saveContactConfig(
   config: Partial<ContactConfig>
 ): Promise<ContactConfig> {
+  await ensureAuthenticatedAdmin();
   const current = await getContactConfig();
   const updated: ContactConfig = {
     ...current,
     ...config,
+    phones: (config.phones ?? current.phones).slice(0, 20),
+    socials: (config.socials ?? current.socials).slice(0, 20),
     updatedAt: new Date().toISOString(),
   };
 
@@ -131,6 +135,5 @@ export async function saveContactConfig(
   } catch (error) {
     console.error('Failed to save contact config to Firestore:', error);
     handleFirestoreError(error, OperationType.WRITE, CONTACT_DOC_PATH);
-    throw error;
   }
 }

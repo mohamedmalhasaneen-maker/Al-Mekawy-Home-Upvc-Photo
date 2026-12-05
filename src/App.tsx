@@ -17,7 +17,11 @@ import {
   subscribeToPhotos,
   deleteProductPhoto,
 } from './services/photoService';
-import { getIsAdmin, subscribeAdminAuth, logoutAdmin } from './services/adminAuth';
+import {
+  getIsAdmin,
+  subscribeAdminAuthState,
+  logoutAdmin,
+} from './services/adminAuth';
 import {
   PublishingSettings,
   DEFAULT_PUBLISHING_SETTINGS,
@@ -68,6 +72,10 @@ export default function App() {
   // Admin Modal
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState<boolean>(() => getIsAdmin());
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [photoToDelete, setPhotoToDelete] = useState<PhotoItem | null>(null);
+  const [isDeletingPhoto, setIsDeletingPhoto] = useState(false);
+  const [galleryNotice, setGalleryNotice] = useState<string | null>(null);
 
   // Firebase Info Modal
   const [firebaseInfoOpen, setFirebaseInfoOpen] = useState(false);
@@ -86,10 +94,11 @@ export default function App() {
     return () => unsubCache();
   }, [refreshCachedImageUrls]);
 
-  // Subscribe to persistent admin auth state
+  // Subscribe to persistent Firebase Admin Auth state
   useEffect(() => {
-    const unsubscribeAuth = subscribeAdminAuth((adminState) => {
-      setIsAdmin(adminState);
+    const unsubscribeAuth = subscribeAdminAuthState((state) => {
+      setIsAdmin(state.isAdmin);
+      setAuthReady(state.authReady);
     });
     return () => unsubscribeAuth();
   }, []);
@@ -120,7 +129,7 @@ export default function App() {
     }
   }, [isAdmin, location.search]);
 
-  // Hydrate cached photos on boot (for instant offline start), then subscribe to Firestore
+  // Hydrate cached photos on boot (for instant offline start), then subscribe to Firestore once authReady settles
   useEffect(() => {
     let mounted = true;
 
@@ -130,6 +139,12 @@ export default function App() {
         setLoading(false);
       }
     });
+
+    if (!authReady) {
+      return () => {
+        mounted = false;
+      };
+    }
 
     if (navigator.onLine) {
       void testConnection();
@@ -149,14 +164,15 @@ export default function App() {
         if (mounted) {
           setLoading(false);
         }
-      }
+      },
+      { isAdmin }
     );
 
     return () => {
       mounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [authReady, isAdmin]);
 
   // Automatic sync when connectivity returns
   useEffect(() => {
@@ -181,6 +197,7 @@ export default function App() {
       }
 
       result = result.filter((p) => {
+        if (p.published === false) return false;
         if (p.category === 'windows' && !publishingSettings.publishWindows) return false;
         if (p.category === 'doors' && !publishingSettings.publishDoors) return false;
         if (p.category === 'balconies' && !publishingSettings.publishBalconies) return false;
@@ -227,6 +244,7 @@ export default function App() {
       : (!publishingSettings.isGalleryPublished
           ? []
           : photos.filter((p) => {
+              if (p.published === false) return false;
               if (p.category === 'windows' && !publishingSettings.publishWindows) return false;
               if (p.category === 'doors' && !publishingSettings.publishDoors) return false;
               if (p.category === 'balconies' && !publishingSettings.publishBalconies) return false;
@@ -265,17 +283,26 @@ export default function App() {
     setLightboxOpen(true);
   };
 
-  const handleDeletePhoto = async (photo: PhotoItem) => {
+  const handleDeletePhoto = (photo: PhotoItem) => {
     if (!isOnline) {
-      alert('يتطلب الحذف اتصالاً بالإنترنت.');
+      setGalleryNotice('يتطلب حذف الصورة اتصالاً نشطاً بالإنترنت.');
       return;
     }
-    if (window.confirm(`هل أنت متأكد من حذف صورة "${photo.title || 'هذا المنتج'}"؟`)) {
-      try {
-        await deleteProductPhoto(photo);
-      } catch {
-        alert('تعذر حذف الصورة.');
-      }
+    setGalleryNotice(null);
+    setPhotoToDelete(photo);
+  };
+
+  const confirmDeletePhoto = async () => {
+    if (!photoToDelete) return;
+    setIsDeletingPhoto(true);
+    try {
+      await deleteProductPhoto(photoToDelete);
+      setPhotoToDelete(null);
+    } catch (err: any) {
+      setGalleryNotice(err?.userMessage || 'تعذر حذف الصورة. تأكد من صلاحية جلسة المطور.');
+      setPhotoToDelete(null);
+    } finally {
+      setIsDeletingPhoto(false);
     }
   };
 
@@ -530,7 +557,7 @@ export default function App() {
         cachedImageUrls={cachedImageUrls}
       />
 
-      {/* Admin Panel Modal */}
+      {/* Admin Modal */}
       <AdminModal
         isOpen={adminModalOpen}
         onClose={() => setAdminModalOpen(false)}
@@ -538,6 +565,50 @@ export default function App() {
         isAdmin={isAdmin}
         setIsAdmin={setIsAdmin}
       />
+
+      {/* Inline Gallery Notice Banner */}
+      {galleryNotice && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-red-950/90 border border-red-400/40 text-red-100 text-xs font-bold shadow-xl flex items-center gap-3">
+          <span>{galleryNotice}</span>
+          <button
+            type="button"
+            onClick={() => setGalleryNotice(null)}
+            className="text-red-300 hover:text-white"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Glass Delete Confirmation Modal */}
+      {photoToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050A14]/75 backdrop-blur-xl">
+          <div className="max-w-md w-full luxury-glass-modal border-red-400/35 rounded-3xl p-6 text-right">
+            <h4 className="text-lg font-bold text-white mb-2">تأكيد حذف الصورة</h4>
+            <p className="text-xs sm:text-sm text-slate-300 mb-5">
+              هل أنت متأكد من حذف صورة &quot;{photoToDelete.title || 'هذا المنتج'}&quot; نهائياً من المعرض؟
+            </p>
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setPhotoToDelete(null)}
+                disabled={isDeletingPhoto}
+                className="px-4 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-slate-200 text-xs font-bold"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeletePhoto}
+                disabled={isDeletingPhoto}
+                className="px-5 py-2 rounded-xl bg-red-500/25 hover:bg-red-500/40 border border-red-400/45 text-white text-xs font-bold"
+              >
+                {isDeletingPhoto ? 'جاري الحذف...' : 'نعم، احذف نهائياً'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Firebase Setup Info Modal */}
       <FirebaseInfoModal

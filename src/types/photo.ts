@@ -64,6 +64,8 @@ export interface PhotoItem {
   color?: ProductColor; // 'white' | 'beige' | 'special'
   title: string;
   order: number;
+  published?: boolean;
+  uploadedBy?: string;
   createdAt: string;
   updatedAt: string;
 }

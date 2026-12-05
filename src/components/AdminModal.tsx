@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PhotoItem } from '../types/photo';
-import { X, Lock, ExternalLink } from 'lucide-react';
+import { X, Lock, ExternalLink, RefreshCw, AlertCircle } from 'lucide-react';
 import { AdminDashboard } from './AdminDashboard';
-import { logoutAdmin } from '../services/adminAuth';
+import { loginAdminWithGoogle, logoutAdmin } from '../services/adminAuth';
 import { useNavigate } from 'react-router-dom';
 
 interface AdminModalProps {
@@ -21,14 +21,29 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   setIsAdmin,
 }) => {
   const navigate = useNavigate();
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [loginError, setLoginError] = useState('');
 
   if (!isOpen) return null;
 
   const handleLogout = async () => {
-    await logoutAdmin();
+    await logoutAdmin('unauthenticated');
     setIsAdmin(false);
     onClose();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleGoogleSignIn = async () => {
+    setIsLoggingIn(true);
+    setLoginError('');
+    try {
+      await loginAdminWithGoogle();
+      setIsAdmin(true);
+    } catch (err: any) {
+      setLoginError(err?.userMessage || err?.message || 'تعذر تسجيل الدخول.');
+    } finally {
+      setIsLoggingIn(false);
+    }
   };
 
   return (
@@ -45,7 +60,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 لوحة تحكم المشرف — Al Mekawy Home UPVC
               </h3>
               <p className="text-xs text-slate-300/80">
-                رفع دائم عبر Cloudinary ومزامنة فورية عبر Firestore
+                رفع دائم عبر Cloudinary ومزامنة موثقة عبر Firestore
               </p>
             </div>
           </div>
@@ -79,24 +94,44 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               </div>
               <h4 className="text-lg font-bold text-white">تسجيل الدخول مطلوب</h4>
               <p className="text-xs text-slate-300/80">
-                لوحة الإدارة مخصصة فقط لمشرف الموقع. يرجى التوجه لصفحة تسجيل الدخول المستقلة.
+                لوحة الإدارة مخصصة فقط للمطور المصرح له. سجّل الدخول بحساب Google المعتمد للمتابعة.
               </p>
+
+              {loginError && (
+                <div className="p-3 rounded-xl bg-red-500/15 border border-red-400/40 text-red-200 text-xs flex items-center gap-2 text-right">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{loginError}</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isLoggingIn}
+                className="w-full py-3.5 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {isLoggingIn ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin text-sky-600" />
+                    <span>جاري التحقق...</span>
+                  </>
+                ) : (
+                  <span>تسجيل الدخول بحساب Google للمطور</span>
+                )}
+              </button>
+
               <button
                 onClick={() => {
                   onClose();
                   navigate('/developer');
                 }}
-                className="w-full py-3.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/45 text-white font-bold text-sm transition-all"
+                className="w-full py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/14 text-slate-200 font-bold text-xs transition-all"
               >
-                الانتقال إلى صفحة إعدادات الموقع (/developer)
+                الانتقال إلى صفحة إعدادات المطور (/developer)
               </button>
             </div>
           ) : (
-            <AdminDashboard
-              photos={photos}
-              onLogout={handleLogout}
-              onGoHome={onClose}
-            />
+            <AdminDashboard photos={photos} onLogout={handleLogout} onGoHome={onClose} />
           )}
         </div>
       </div>

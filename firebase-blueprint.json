@@ -1,5 +1,47 @@
 {
   "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized developer or admin user record in Firestore",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching document ID",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified email address of the authorized admin",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Admin display name",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "description": "Access role identifier",
+          "enum": ["admin"]
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether admin privileges are active"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp in ISO format",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Last update timestamp in ISO format",
+          "maxLength": 64
+        }
+      },
+      "required": ["uid", "email", "role", "active"]
+    },
     "Photo": {
       "title": "Photo",
       "description": "Product showcase photo with metadata and cloud image URL stored in Firestore",
@@ -7,7 +49,8 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier of the photo"
+          "description": "Unique identifier of the photo",
+          "maxLength": 128
         },
         "imageUrl": {
           "type": "string",
@@ -24,6 +67,11 @@
           "description": "Category of the product",
           "enum": ["windows", "doors", "balconies"]
         },
+        "color": {
+          "type": "string",
+          "description": "Color classification of the product",
+          "maxLength": 64
+        },
         "title": {
           "type": "string",
           "description": "Title or description of the product photo",
@@ -32,6 +80,15 @@
         "order": {
           "type": "number",
           "description": "Display order index"
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the photo is published to public visitors"
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authorized admin who uploaded the photo",
+          "maxLength": 128
         },
         "createdAt": {
           "type": "string",
@@ -51,7 +108,7 @@
       "description": "High resolution permanent image data payload in Firestore",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128 },
         "data": { "type": "string", "maxLength": 1048576 },
         "createdAt": { "type": "string", "maxLength": 64 }
       },
@@ -72,9 +129,23 @@
         "noticeMessage": { "type": "string", "maxLength": 500 },
         "updatedAt": { "type": "string", "maxLength": 64 }
       }
+    },
+    "ContactSettings": {
+      "title": "ContactSettings",
+      "description": "Public business contact numbers and social media links",
+      "type": "object",
+      "properties": {
+        "phones": { "type": "array" },
+        "socials": { "type": "array" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      }
     }
   },
   "firestore": {
+    "/admins/{userId}": {
+      "schema": "Admin",
+      "description": "Collection of authorized admin accounts"
+    },
     "/photos/{photoId}": {
       "schema": "Photo",
       "description": "Collection of UPVC product showcase photos"

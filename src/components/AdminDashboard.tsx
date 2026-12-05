@@ -1,12 +1,20 @@
 import React, { useState, useRef } from 'react';
-import { PhotoItem, PhotoCategory, ProductColor, CATEGORIES, PRODUCT_COLORS } from '../types/photo';
+import { PhotoItem, PhotoCategory, CATEGORIES } from '../types/photo';
 import {
   uploadProductPhoto,
   deleteProductPhoto,
   updatePhotoMetadata,
+  validatePhotoFile,
+  getPendingFirestorePhotos,
+  retryPendingFirestorePhoto,
+  removePendingFirestorePhoto,
+  PendingFirestorePhoto,
+  PhotoUploadError,
+  mapFirestoreErrorToArabic,
   CLOUDINARY_CLOUD_NAME,
   CLOUDINARY_UPLOAD_PRESET,
 } from '../services/photoService';
+import { ensureAuthenticatedAdmin, getAuthState } from '../services/adminAuth';
 import {
   Upload,
   Plus,
@@ -19,6 +27,8 @@ import {
   RefreshCw,
   Cloud,
   Home,
+  RotateCcw,
+  X,
 } from 'lucide-react';
 import { firebaseConfig } from '../firebase/config';
 
@@ -33,15 +43,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onLogout,
   onGoHome,
 }) => {
-  // Tab state
   const [activeTab, setActiveTab] = useState<'upload' | 'manage'>('upload');
   const [manageCategoryFilter, setManageCategoryFilter] = useState<PhotoCategory | 'all'>('all');
 
-  // Upload state (Supports multiple unlimited images)
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [filePreviews, setFilePreviews] = useState<{ file: File; previewUrl: string }[]>([]);
   const [uploadCategory, setUploadCategory] = useState<PhotoCategory>('windows');
-  const [uploadColor, setUploadColor] = useState<ProductColor>('white');
   const [uploadTitle, setUploadTitle] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -49,35 +56,68 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'success' | 'error' | 'partial'>('idle');
   const [uploadErrorMessage, setUploadErrorMessage] = useState('');
   const [errorDetails, setErrorDetails] = useState('');
-  const [uploadedUrls, setUploadedUrls] = useState<string[]>([]);
   const [currentFileIndex, setCurrentFileIndex] = useState(0);
 
-  // Delete modal state
+  const [pendingRetries, setPendingRetries] = useState<PendingFirestorePhoto[]>(() =>
+    getPendingFirestorePhotos()
+  );
+  const [retryingPhotoId, setRetryingPhotoId] = useState<string | null>(null);
+
+  const [actionFeedback, setActionFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
   const [photoToDelete, setPhotoToDelete] = useState<PhotoItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Edit modal state
   const [photoToEdit, setPhotoToEdit] = useState<PhotoItem | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editCategory, setEditCategory] = useState<PhotoCategory>('windows');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const authState = getAuthState();
 
-  // Handle adding multiple files (unlimited)
+  const refreshPendingRetries = () => {
+    setPendingRetries(getPendingFirestorePhotos());
+  };
+
   const addFiles = (files: FileList | File[]) => {
-    const validImageFiles = Array.from(files).filter((file) => file.type.startsWith('image/'));
-    if (validImageFiles.length === 0) return;
+    const fileArray = Array.from(files);
+    if (fileArray.length === 0) return;
 
-    setUploadStatus('idle');
-    setUploadErrorMessage('');
-    setErrorDetails('');
-    setUploadedUrls([]);
+    const validFiles: File[] = [];
+    const rejectedReasons: string[] = [];
 
-    const newSelected = [...selectedFiles, ...validImageFiles];
-    setSelectedFiles(newSelected);
+    for (const file of fileArray) {
+      const check = validatePhotoFile(file);
+      if (check.valid) {
+        validFiles.push(file);
+      } else if (check.error) {
+        rejectedReasons.push(check.error);
+      }
+    }
 
-    validImageFiles.forEach((file) => {
+    if (rejectedReasons.length > 0) {
+      setUploadStatus('error');
+      setUploadErrorMessage(
+        validFiles.length > 0
+          ? `تم استبعاد ${rejectedReasons.length} ملف غير صالح وتجهيز ${validFiles.length} صورة صالحة.`
+          : rejectedReasons[0]
+      );
+      setErrorDetails(rejectedReasons.join('\n'));
+    } else {
+      setUploadStatus('idle');
+      setUploadErrorMessage('');
+      setErrorDetails('');
+    }
+
+    if (validFiles.length === 0) return;
+
+    setSelectedFiles((prev) => [...prev, ...validFiles]);
+
+    validFiles.forEach((file) => {
       const reader = new FileReader();
       reader.onload = () => {
         setFilePreviews((prev) => [
@@ -113,13 +153,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setUploadStatus('idle');
     setUploadErrorMessage('');
     setErrorDetails('');
-    setUploadedUrls([]);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
 
-  // Upload handler for unlimited images sequentially
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedFiles.length === 0) {
@@ -128,15 +166,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       return;
     }
 
+    try {
+      await ensureAuthenticatedAdmin();
+    } catch (authErr: any) {
+      setUploadStatus('error');
+      setUploadErrorMessage(
+        authErr?.userMessage || 'يجب تسجيل الدخول بحساب المطور المصرح له قبل الرفع.'
+      );
+      return;
+    }
+
     setIsUploading(true);
     setUploadStatus('idle');
     setUploadErrorMessage('');
     setErrorDetails('');
-    setUploadedUrls([]);
     setCurrentFileIndex(0);
 
     const totalCount = selectedFiles.length;
     const successfullyUploaded: string[] = [];
+    const failedFileIndices = new Set<number>();
     const errorsList: string[] = [];
 
     for (let i = 0; i < totalCount; i++) {
@@ -148,15 +196,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setUploadStepText(`جاري رفع الصورة (${i + 1} من ${totalCount}): ${file.name}...`);
 
       try {
-        const titleForThisPhoto =
-          uploadTitle.trim()
-            ? (totalCount > 1 ? `${uploadTitle.trim()} - (${i + 1})` : uploadTitle.trim())
-            : file.name.replace(/\.[^/.]+$/, '');
+        const titleForThisPhoto = uploadTitle.trim()
+          ? totalCount > 1
+            ? `${uploadTitle.trim()} - (${i + 1})`
+            : uploadTitle.trim()
+          : file.name.replace(/\.[^/.]+$/, '');
 
         const createdItem = await uploadProductPhoto({
           file,
           category: uploadCategory,
-          color: uploadColor,
           title: titleForThisPhoto,
           onProgress: (percent, stepText) => {
             const currentItemWeight = 100 / totalCount;
@@ -172,18 +220,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         });
 
         successfullyUploaded.push(createdItem.imageUrl);
-        setUploadedUrls([...successfullyUploaded]);
       } catch (err: any) {
         console.error(`Failed uploading file [${i + 1}/${totalCount}] ${file.name}:`, err);
-        const directCloudinaryMsg =
-          err?.cloudinaryMessage ||
-          err?.rawCloudinaryError?.message ||
-          err?.message ||
-          'فشل رفع الصورة إلى Cloudinary.';
-        errorsList.push(`ملف ${file.name}: ${directCloudinaryMsg}`);
+        failedFileIndices.add(i);
+        const directMsg =
+          err instanceof PhotoUploadError
+            ? err.userMessage
+            : err?.cloudinaryMessage || err?.message || 'فشل رفع الصورة.';
+        errorsList.push(`ملف ${file.name}: ${directMsg}`);
+        refreshPendingRetries();
+
+        if (err instanceof PhotoUploadError && err.stage === 'auth') {
+          for (let rem = i + 1; rem < totalCount; rem++) {
+            failedFileIndices.add(rem);
+          }
+          break;
+        }
       }
     }
 
+    refreshPendingRetries();
     setIsUploading(false);
     setUploadProgress(100);
 
@@ -196,16 +252,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
-    } else if (successfullyUploaded.length > 0) {
-      setUploadStatus('partial');
-      setUploadErrorMessage(
-        `تم رفع ${successfullyUploaded.length} صور من أصل ${totalCount}. فشل ${errorsList.length} صور.`
-      );
-      setErrorDetails(errorsList.join('\n'));
     } else {
-      setUploadStatus('error');
-      setUploadErrorMessage(errorsList[0] || 'فشل رفع الصور إلى سحابة Cloudinary.');
-      setErrorDetails(errorsList.join('\n'));
+      setSelectedFiles((prev) => prev.filter((_, idx) => failedFileIndices.has(idx)));
+      setFilePreviews((prev) => prev.filter((_, idx) => failedFileIndices.has(idx)));
+
+      if (successfullyUploaded.length > 0) {
+        setUploadStatus('partial');
+        setUploadErrorMessage(
+          `تم رفع ${successfullyUploaded.length} صور من أصل ${totalCount}. فشل ${errorsList.length} صور.`
+        );
+        setErrorDetails(errorsList.join('\n'));
+      } else {
+        setUploadStatus('error');
+        setUploadErrorMessage(errorsList[0] || 'فشل رفع الصور.');
+        setErrorDetails(errorsList.join('\n'));
+      }
+    }
+  };
+
+  const handleRetrySinglePending = async (entry: PendingFirestorePhoto) => {
+    setRetryingPhotoId(entry.photo.id);
+    setActionFeedback(null);
+    try {
+      await retryPendingFirestorePhoto(entry.photo);
+      refreshPendingRetries();
+      setActionFeedback({
+        type: 'success',
+        message: `تم حفظ الصورة "${entry.photo.title}" في Firestore بنجاح.`,
+      });
+    } catch (err: any) {
+      refreshPendingRetries();
+      setActionFeedback({
+        type: 'error',
+        message: err?.userMessage || mapFirestoreErrorToArabic(err),
+      });
+    } finally {
+      setRetryingPhotoId(null);
     }
   };
 
@@ -215,9 +297,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     try {
       await deleteProductPhoto(photoToDelete);
       setPhotoToDelete(null);
-    } catch (err) {
+      setActionFeedback({
+        type: 'success',
+        message: 'تم حذف الصورة من قاعدة البيانات.',
+      });
+    } catch (err: any) {
       console.error('Delete error:', err);
-      alert('حدث خطأ أثناء حذف الصورة من قاعدة البيانات.');
+      setActionFeedback({
+        type: 'error',
+        message: err?.userMessage || mapFirestoreErrorToArabic(err),
+      });
     } finally {
       setIsDeleting(false);
     }
@@ -232,9 +321,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         category: editCategory,
       });
       setPhotoToEdit(null);
-    } catch (err) {
+      setActionFeedback({
+        type: 'success',
+        message: 'تم تحديث بيانات الصورة بنجاح.',
+      });
+    } catch (err: any) {
       console.error('Edit error:', err);
-      alert('حدث خطأ أثناء تحديث بيانات الصورة.');
+      setActionFeedback({
+        type: 'error',
+        message: err?.userMessage || mapFirestoreErrorToArabic(err),
+      });
     } finally {
       setIsSavingEdit(false);
     }
@@ -247,21 +343,97 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="space-y-6 text-right" dir="rtl">
-      {/* Cloudinary Status Bar */}
+      {/* Status Bar */}
       <div className="p-3.5 rounded-2xl bg-blue-950/30 border border-blue-800/40 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
           <Cloud className="w-4 h-4 text-blue-400 glass-icon" />
           <span className="text-slate-300">سحابة الصور:</span>
-          <span className="font-mono text-blue-300 font-bold">Cloudinary ({CLOUDINARY_CLOUD_NAME})</span>
+          <span className="font-mono text-blue-300 font-bold">
+            Cloudinary ({CLOUDINARY_CLOUD_NAME})
+          </span>
           <span className="text-slate-500">•</span>
           <span className="text-slate-400">Preset:</span>
-          <span className="font-mono text-emerald-400 font-semibold">{CLOUDINARY_UPLOAD_PRESET}</span>
+          <span className="font-mono text-emerald-400 font-semibold">
+            {CLOUDINARY_UPLOAD_PRESET}
+          </span>
         </div>
         <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-[11px]">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span>جاهز ومفعل للرفع الدائم</span>
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span>{authState.user?.email || 'حساب المطور موثق'}</span>
         </div>
       </div>
+
+      {actionFeedback && (
+        <div
+          className={`p-3.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+            actionFeedback.type === 'success'
+              ? 'bg-emerald-950/60 border-emerald-700/60 text-emerald-200'
+              : 'bg-red-950/60 border-red-700/60 text-red-200'
+          }`}
+        >
+          <span>{actionFeedback.message}</span>
+          <button
+            type="button"
+            onClick={() => setActionFeedback(null)}
+            className="p-1 rounded hover:bg-white/10"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {pendingRetries.length > 0 && (
+        <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/40 space-y-3">
+          <div className="text-xs font-bold text-amber-200">
+            صور مرفوعة في Cloudinary بانتظار إعادة الحفظ في Firestore ({pendingRetries.length})
+          </div>
+          <div className="space-y-2">
+            {pendingRetries.map((entry) => (
+              <div
+                key={entry.photo.id}
+                className="p-2.5 rounded-xl bg-black/40 border border-amber-500/20 flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={entry.photo.imageUrl}
+                    alt={entry.photo.title}
+                    className="w-10 h-10 rounded-lg object-cover shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate">{entry.photo.title}</div>
+                    <div className="text-[10px] text-amber-300 truncate">{entry.errorReason}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleRetrySinglePending(entry)}
+                    disabled={retryingPhotoId === entry.photo.id}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500/25 text-emerald-200 text-[11px] font-bold flex items-center gap-1"
+                  >
+                    {retryingPhotoId === entry.photo.id ? (
+                      <RefreshCw className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <RotateCcw className="w-3 h-3" />
+                    )}
+                    <span>إعادة الحفظ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      removePendingFirestorePhoto(entry.photo.id);
+                      refreshPendingRetries();
+                    }}
+                    className="p-1 text-slate-400 hover:text-red-300"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Top Admin Controls & Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white/[0.04] p-2.5 rounded-2xl border border-white/12">
@@ -316,7 +488,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {activeTab === 'upload' && (
         <div className="bg-white/[0.04] p-5 sm:p-6 rounded-2xl border border-white/12">
           <form onSubmit={handleUploadSubmit} className="space-y-5">
-            {/* Step 1: Select Category */}
             <div>
               <label className="block text-xs sm:text-sm font-bold text-slate-200 mb-2">
                 1. اختر القسم:
@@ -344,38 +515,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
 
-            {/* Step 2: Color Selection */}
-            <div>
-              <label className="block text-xs sm:text-sm font-bold text-slate-200 mb-2 font-arabic">
-                2. اختر تصنيف اللون للمنتج:
-              </label>
-              <div className="grid grid-cols-3 gap-2.5">
-                {(['white', 'beige', 'special'] as ProductColor[]).map((col) => {
-                  const info = PRODUCT_COLORS[col];
-                  const isSelected = uploadColor === col;
-                  return (
-                    <button
-                      type="button"
-                      key={col}
-                      onClick={() => setUploadColor(col)}
-                      className={`p-3 rounded-xl border text-center transition-all flex items-center justify-center gap-2 font-arabic ${
-                        isSelected
-                          ? 'bg-cyan-600/20 border-cyan-500 text-white font-bold ring-2 ring-cyan-500/20 shadow-md'
-                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-850'
-                      }`}
-                    >
-                      <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${info.dotColorClass}`} />
-                      <span className="text-xs">{info.badgeLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Step 3: Title / Description */}
             <div>
               <label className="block text-xs sm:text-sm font-bold text-slate-200 mb-1.5 font-arabic">
-                3. عنوان أو وصف الصورة (اختياري):
+                2. عنوان أو وصف الصورة (اختياري):
               </label>
               <input
                 type="text"
@@ -386,11 +528,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               />
             </div>
 
-            {/* Step 4: Choose Multiple Files */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs sm:text-sm font-bold text-slate-200 font-arabic">
-                  4. اختر الصور من جهازك (يدعم رفع عدد لا نهائي من الصور دفعة واحدة):
+                  3. اختر الصور من جهازك (حد أقصى 15 ميجابايت للصورة):
                 </label>
                 {selectedFiles.length > 0 && (
                   <button
@@ -403,7 +544,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 )}
               </div>
 
-              {/* Drag and drop area */}
               <div
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
@@ -413,7 +553,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif"
                   multiple
                   onChange={handleFileChange}
                   className="hidden"
@@ -425,11 +565,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   اضغط هنا لاختيار صور من جهازك أو اسحبها وأفلتها هنا
                 </div>
                 <div className="text-xs text-slate-400">
-                  يمكنك تحديد صورة واحدة أو عدد لا نهائي من الصور معاً (JPG, PNG, WEBP)
+                  الصيغ المدعومة: JPG, PNG, WEBP, AVIF, HEIC (حد أقصى 15 MB)
                 </div>
               </div>
 
-              {/* Selected Files Preview Grid */}
               {filePreviews.length > 0 && (
                 <div className="mt-4 p-4 rounded-2xl bg-slate-950 border border-slate-800">
                   <div className="flex items-center justify-between mb-3 text-xs text-slate-300 font-bold">
@@ -470,7 +609,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
             </div>
 
-            {/* Progress Bar & Status Spinner */}
             {isUploading && (
               <div className="p-4 rounded-xl bg-blue-950/40 border border-blue-800/60 space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-blue-300 font-bold">
@@ -489,7 +627,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             )}
 
-            {/* Success Alert */}
             {uploadStatus === 'success' && (
               <div className="p-4 rounded-xl bg-emerald-950/60 border border-emerald-800/80 text-emerald-200 text-xs sm:text-sm flex items-start gap-3">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5 glass-icon" />
@@ -502,7 +639,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             )}
 
-            {/* Error or Partial Alert with Direct Cloudinary message */}
             {(uploadStatus === 'error' || uploadStatus === 'partial') && (
               <div className="p-4 rounded-xl bg-red-950/60 border border-red-800/80 text-red-200 text-xs sm:text-sm flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5 glass-icon" />
@@ -520,7 +656,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             )}
 
-            {/* Submit Button */}
             <button
               type="submit"
               disabled={isUploading || selectedFiles.length === 0}
@@ -534,7 +669,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <>
                   <RefreshCw className="w-5 h-5 animate-spin text-cyan-300 glass-icon" />
                   <span>
-                    جاري رفع الصور السحابية ({currentFileIndex} من {selectedFiles.length}) — {uploadProgress}%
+                    جاري رفع الصور السحابية ({currentFileIndex} من {selectedFiles.length}) —{' '}
+                    {uploadProgress}%
                   </span>
                 </>
               ) : (
@@ -554,10 +690,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Tab 2: Manage Photos (Edit & Delete) */}
+      {/* Tab 2: Manage Photos */}
       {activeTab === 'manage' && (
         <div>
-          {/* Category Filter Tabs */}
           <div className="flex flex-wrap items-center gap-2 mb-4">
             <button
               onClick={() => setManageCategoryFilter('all')}
@@ -581,13 +716,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       : 'bg-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
-                  <span className="glass-icon inline-block ml-1">{CATEGORIES[cat].icon}</span> {CATEGORIES[cat].titleAr} ({count})
+                  <span className="glass-icon inline-block ml-1">{CATEGORIES[cat].icon}</span>{' '}
+                  {CATEGORIES[cat].titleAr} ({count})
                 </button>
               );
             })}
           </div>
 
-          {/* Photos List */}
           {filteredPhotos.length === 0 ? (
             <div className="py-12 text-center text-slate-500 bg-slate-950/40 rounded-2xl border border-slate-800">
               لا توجد صور في هذا القسم. اضغط على "+ إضافة صورة جديدة" للبدء.
@@ -613,7 +748,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </h5>
                         <div className="flex items-center gap-2 mt-1">
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-300">
-                            <span className="glass-icon inline-block ml-1">{cat.icon}</span> {cat.titleAr}
+                            <span className="glass-icon inline-block ml-1">{cat.icon}</span>{' '}
+                            {cat.titleAr}
                           </span>
                           <span className="text-[10px] text-slate-500 font-mono">
                             {photo.createdAt
@@ -692,7 +828,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 disabled={isDeleting}
                 className="px-5 py-2.5 rounded-xl bg-red-500/25 hover:bg-red-500/40 border border-red-400/45 text-white text-xs sm:text-sm font-bold transition-colors flex items-center gap-2"
               >
-                {isDeleting ? <RefreshCw className="w-4 h-4 animate-spin glass-icon" /> : <Trash2 className="w-4 h-4 glass-icon" />}
+                {isDeleting ? (
+                  <RefreshCw className="w-4 h-4 animate-spin glass-icon" />
+                ) : (
+                  <Trash2 className="w-4 h-4 glass-icon" />
+                )}
                 <span>{isDeleting ? 'جاري الحذف...' : 'نعم، احذف نهائياً'}</span>
               </button>
             </div>
@@ -708,9 +848,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  القسم:
-                </label>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5">القسم:</label>
                 <select
                   value={editCategory}
                   onChange={(e) => setEditCategory(e.target.value as PhotoCategory)}
